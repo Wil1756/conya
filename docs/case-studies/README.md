@@ -1,3 +1,5 @@
 # Case studies
 
-Reserved for future Conya customer and workflow case studies. No case studies are published in Phase 0.
+- [Phase 1: From site photos and rough notes to a reviewable daily report](phase-1-photo-report.md) — a demo workflow, implementation notes, and known limitations.
+
+These are product workflow demonstrations, not customer testimonials or claims of measured operational outcomes.
