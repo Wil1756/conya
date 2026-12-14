@@ -2,15 +2,20 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   addActivity,
+  addEvidence,
   addProject,
   addRecord,
   createStore,
+  evidenceForActivity,
+  evidenceForProject,
+  evidenceForRecord,
   isActivityOverdue,
   migrateStore,
   openItemsForProject,
   recordsForProject,
   saveMessageToStore,
   timelineForProject,
+  updateEvidenceLink,
   updateActivity,
   updateRecord,
 } from "./project-hub-store.mjs";
@@ -119,12 +124,82 @@ test("v1 browser data migrates without losing projects or records", () => {
     records: [{ id: "r1", projectId: "p1", title: "Legacy record" }],
   };
   const migrated = migrateStore(legacy);
-  assert.equal(migrated.version, 2);
+  assert.equal(migrated.version, 3);
   assert.deepEqual(migrated.projects, legacy.projects);
   assert.deepEqual(migrated.records, legacy.records);
   assert.deepEqual(migrated.activities, []);
+  assert.deepEqual(migrated.evidence, []);
+  const phaseSix = migrateStore({
+    ...legacy,
+    version: 2,
+    activities: [{ id: "a1", projectId: "p1", title: "Legacy action" }],
+  });
+  assert.equal(phaseSix.version, 3);
+  assert.deepEqual(phaseSix.activities, [{ id: "a1", projectId: "p1", title: "Legacy action" }]);
+  assert.deepEqual(phaseSix.evidence, []);
   assert.throws(() => migrateStore({ ...legacy, version: 99 }), /Unsupported/);
   assert.throws(() => migrateStore({ ...legacy, version: 2 }), /activities/);
+});
+
+test("evidence belongs to one project and links only to its records or follow-ups", () => {
+  const first = addProject(createStore(), { name: "Evidence project" });
+  const other = addProject(first.store, { name: "Other project" });
+  const record = addRecord(first.store, {
+    projectId: first.project.id,
+    type: "checklist",
+    title: "Concrete checklist",
+    summary: "Review the pour.",
+  }).record;
+  const activity = addActivity(
+    { ...first.store, records: [record] },
+    { projectId: first.project.id, kind: "action", title: "Review curing" },
+  ).activity;
+  const projectStore = { ...first.store, projects: other.store.projects, records: [record], activities: [activity] };
+  const saved = addEvidence(
+    projectStore,
+    {
+      projectId: first.project.id,
+      recordId: record.id,
+      fileName: "pour.jpg",
+      mimeType: "image/jpeg",
+      size: 3,
+    },
+  );
+  const withActionFile = addEvidence(saved.store, {
+    projectId: first.project.id,
+    activityId: activity.id,
+    fileName: "spec.txt",
+    mimeType: "text/plain",
+    size: 5,
+  });
+  assert.equal(evidenceForProject(withActionFile.store, first.project.id).length, 2);
+  assert.equal(evidenceForRecord(withActionFile.store, record.id).length, 1);
+  assert.equal(evidenceForActivity(withActionFile.store, activity.id).length, 1);
+  assert.throws(() => addEvidence(saved.store, {
+    projectId: other.project.id,
+    recordId: record.id,
+    fileName: "cross-project.pdf",
+    mimeType: "application/pdf",
+    size: 10,
+  }), /belong to this project/);
+  assert.throws(() => addEvidence(saved.store, {
+    projectId: first.project.id,
+    recordId: record.id,
+    activityId: activity.id,
+    fileName: "ambiguous.txt",
+    mimeType: "text/plain",
+    size: 1,
+  }), /one linked record/);
+  assert.throws(() => migrateStore({
+    ...withActionFile.store,
+    evidence: [{ ...withActionFile.store.evidence[0], activityId: "foreign-id" }],
+  }), /follow-up must belong/);
+
+  const relinked = updateEvidenceLink(withActionFile.store, saved.evidence.id, { activityId: activity.id });
+  assert.equal(evidenceForRecord(relinked, record.id).length, 0);
+  assert.equal(evidenceForActivity(relinked, activity.id).length, 2);
+  const reloaded = migrateStore(JSON.parse(JSON.stringify(relinked)));
+  assert.equal(evidenceForProject(reloaded, first.project.id).length, 2);
 });
 
 test("activities can be created, edited, completed, reopened, and linked to project records", () => {
