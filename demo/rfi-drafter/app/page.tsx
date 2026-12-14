@@ -15,11 +15,24 @@ type Draft = {
   wording: string;
   references: SourcePage[];
 };
+type ApiDraft = {
+  schemaVersion: 1;
+  kind: DraftKind;
+  subject: string;
+  issue: string;
+  questions: string;
+  responsePoints: string;
+  wording: string;
+  references: { page: number; quote: string }[];
+};
+type ProviderInfo = { id: string; label: string; model: string };
 
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
 const MAX_PAGES = 30;
 const MAX_TEXT_CHARS = 80_000;
 const MAX_CONTEXT_CHARS = 2_000;
+const MAX_AI_PAGES = 5;
+const MAX_AI_PAGE_CHARS = 6_000;
 const RFI_TERMS = /\b(rfi|request for information|confirm|clarif(?:y|ication)|detail|dimension|drawing|specif(?:y|ication)|discrepanc|conflict|coordinate|level|datum)\b/i;
 const VARIATION_TERMS = /\b(variation|change|instruction|claim|delay|extension of time|cost|rate|scope|notice|valuation|entitlement)\b/i;
 
@@ -159,14 +172,45 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [projectName, setProjectName] = useState("");
+  const [providers, setProviders] = useState<ProviderInfo[]>([]);
+  const [providerId, setProviderId] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [draftMode, setDraftMode] = useState("LOCAL TEMPLATE");
 
   useEffect(() => {
     setProjectName(new URLSearchParams(window.location.search).get("project") ?? "");
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/draft")
+      .then((response) => (response.ok ? response.json() : { providers: [] }))
+      .then((result: { providers?: ProviderInfo[]; defaultProvider?: string | null }) => {
+        if (!active || !Array.isArray(result.providers)) return;
+        setProviders(result.providers);
+        setProviderId(result.defaultProvider ?? result.providers[0]?.id ?? "");
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const selectedReferences = useMemo(
     () => document?.pages.filter((page) => selectedPages.includes(page.page)) ?? [],
     [document, selectedPages],
+  );
+
+  const activeProvider = useMemo(
+    () => providers.find((provider) => provider.id === providerId) ?? providers[0],
+    [providers, providerId],
+  );
+
+  // What AI mode would send: selected pages, each cut at the route limit.
+  const sentChars = useMemo(
+    () => selectedReferences.reduce((total, page) => total + Math.min(page.text.length, MAX_AI_PAGE_CHARS), 0),
+    [selectedReferences],
   );
 
   async function onFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -222,6 +266,72 @@ export default function Home() {
       return;
     }
     setDraft(createDraft(kind, document, subject.trim(), issue.trim(), questions.trim(), responsePoints.trim(), selectedReferences));
+    setDraftMode("LOCAL TEMPLATE");
+  }
+
+  async function generateWithAi() {
+    setError("");
+    if (!document || !activeProvider) {
+      setError("AI mode is not available on this server. Use local mode.");
+      return;
+    }
+    if (!subject.trim()) {
+      setError("Add a short subject for the draft.");
+      return;
+    }
+    if (kind === "rfi" && !questions.trim()) {
+      setError("Write the design or site question that needs an answer.");
+      return;
+    }
+    if (!selectedReferences.length) {
+      setError("Select at least one source page so the draft can show where its references came from.");
+      return;
+    }
+    if (selectedReferences.length > MAX_AI_PAGES) {
+      setError(`An AI draft can use no more than ${MAX_AI_PAGES} pages. Untick the pages you do not need.`);
+      return;
+    }
+    setAiBusy(true);
+    try {
+      const response = await fetch("/api/draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provider: activeProvider.id,
+          kind,
+          sourceName: document.name,
+          subject: subject.trim(),
+          issue: issue.trim(),
+          questions: kind === "rfi" ? questions.trim() : "",
+          responsePoints: kind === "variation" ? responsePoints.trim() : "",
+          pages: selectedReferences,
+        }),
+      });
+      const result = (await response.json()) as {
+        draft?: ApiDraft;
+        meta?: { provider: string; model: string };
+        error?: string;
+      };
+      if (!response.ok || !result.draft) {
+        throw new Error(result.error || "The AI draft failed. Try again or use local mode.");
+      }
+      setDraft({
+        kind: result.draft.kind,
+        sourceName: document.name,
+        subject: result.draft.subject,
+        issue: result.draft.issue,
+        questions: result.draft.questions,
+        responsePoints: result.draft.responsePoints,
+        wording: result.draft.wording,
+        references: result.draft.references.map((reference) => ({ page: reference.page, text: reference.quote })),
+      });
+      setDraftMode(`AI · ${activeProvider.label.toUpperCase()} · ${result.meta?.model ?? activeProvider.model}`);
+      setConsent(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The AI draft failed. Try again or use local mode.");
+    } finally {
+      setAiBusy(false);
+    }
   }
 
   return (
@@ -295,7 +405,34 @@ export default function Home() {
           )}
           {error && <p className="error" role="alert">{error}</p>}
           <button type="button" className="button full" onClick={generate} disabled={busy || !document}>Prepare draft</button>
-          <p className="hint">Files and extracted text stay in this browser session; nothing is uploaded or saved. Draft text uses templates, not AI.</p>
+          {activeProvider && (
+            <div className="ai-card">
+              <div className="ai-head">
+                <strong>Optional: AI draft</strong>
+                {providers.length > 1 ? (
+                  <select value={providerId} onChange={(event) => setProviderId(event.target.value)} aria-label="AI provider">
+                    {providers.map((provider) => (
+                      <option key={provider.id} value={provider.id}>{provider.label} · {provider.model}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <span>{activeProvider.label} · {activeProvider.model}</span>
+                )}
+              </div>
+              <p className="hint">
+                Sends only the ticked pages and your notes, once, when you press AI draft. Selected text: {sentChars.toLocaleString()} of 24,000 characters.
+                {selectedReferences.length > MAX_AI_PAGES && ` Untick pages to leave ${MAX_AI_PAGES} or fewer.`}
+              </p>
+              <label className="consent">
+                <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
+                <span>I agree to send these pages and notes to {activeProvider.label} ({activeProvider.model}) for this draft.</span>
+              </label>
+              <button type="button" className="button secondary full" onClick={generateWithAi} disabled={busy || aiBusy || !document || !consent}>
+                {aiBusy ? "Writing AI draft…" : "AI draft"}
+              </button>
+            </div>
+          )}
+          <p className="hint">Files and extracted text stay in this browser session. Local mode sends nothing. In AI mode, only the ticked pages leave this browser, once, after you tick the consent box.</p>
         </section>
 
         <section className="panel" aria-labelledby="draft-heading" aria-live="polite">
@@ -311,7 +448,7 @@ export default function Home() {
                   <button type="button" className="button secondary" onClick={() => downloadMarkdown(draft)}>Export .md</button>
                 </div>
               </div>
-              <span className="draft-label">WORKING DRAFT · HUMAN REVIEW REQUIRED</span>
+              <span className="draft-label">WORKING DRAFT · {draftMode} · HUMAN REVIEW REQUIRED</span>
               <p className="notice"><strong>Not legal advice or a final claim position.</strong> Verify all facts and source pages. Check the executed contract, notices, approvals, and applicable review process with an authorised person before issue.</p>
               <label className="field">
                 <span>Subject</span>
