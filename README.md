@@ -36,11 +36,23 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). Documents are processed in the browser and are not uploaded or saved. The prototype accepts PDFs up to 15 MB and 30 pages, and text files up to 80,000 characters. Scanned/image-only PDFs are not OCR'd. Generated language does not interpret contract terms or determine entitlement; verify facts, clauses, approvals, and references with an authorised person before issue. See the [Phase 2 case study](docs/case-studies/phase-2-rfi-drafts.md) for approach and limitations.
 
+## Phase 3 demo: Civil Checklist
+
+The Phase 3 demo in [`demo/checklist`](demo/checklist) provides built-in concrete pour, excavation, health and safety, and quality assurance checklists, plus a minimal custom list. Users add notes and local photo evidence to each item, review explicit note-based status suggestions, set statuses themselves, and export a Markdown summary for human review.
+
+```sh
+cd demo/checklist
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). The helper is deterministic phrase matching, not AI; ambiguous notes do not change status, and photos are not interpreted or uploaded. Notes and images stay in browser memory and are discarded when the page is closed or refreshed. Markdown references photo filenames but does not embed image files. The summary is a draft working record, not a regulatory or legal compliance determination. See the [Phase 3 case study](docs/case-studies/phase-3-checklist.md).
+
 ## Phase boundary and stack
 
 Phase 0 established the documentation foundation. The Phase 1 demo uses Next.js, React, TypeScript, and Tailwind CSS. Prefer free/open-source tooling and free service tiers; do not introduce paid services, paid dependencies, API credentials, or provider SDK calls without a later explicit implementation decision. See [the free-stack notes](docs/free-stack.md); provider quotas and terms must be rechecked before use.
 
-The Phase 2 demo uses Next.js, React, TypeScript, Tailwind CSS, and the open-source PDF.js library. Keep demos independently understandable. Add shared code only when there is a concrete reuse case; avoid building a framework in advance. The `demo/checklist` and weekly-routine workflow remain future-phase work.
+The Phase 2 demo uses Next.js, React, TypeScript, Tailwind CSS, and the open-source PDF.js library. The Phase 3 demo uses the same Next.js/React/TypeScript/Tailwind stack and browser-only processing. Keep demos independently understandable. Add shared code only when there is a concrete reuse case; avoid building a framework in advance. Weekly-routine workflow remains future-phase work.
 
 ## Using Freebuff Code
 
