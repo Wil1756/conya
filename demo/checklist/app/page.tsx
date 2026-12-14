@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { mountThemeControls } from "../../../shared/theme-controls.mjs";
+import { serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
 
 type Status = "not-checked" | "suggested-complete" | "verified-complete" | "needs-action";
 type PhotoEvidence = { id: string; file: File; preview: string };
@@ -209,6 +210,7 @@ export default function Home() {
   const [projectName, setProjectName] = useState("");
   const [projectId, setProjectId] = useState("");
   const [saveStatus, setSaveStatus] = useState("");
+  const [hubHref, setHubHref] = useState("");
   const photoUrls = useRef(new Set<string>());
   const currentItems = checklists[checklistId];
   const checklistName = useMemo(
@@ -230,8 +232,9 @@ export default function Home() {
     setProjectName(params.get("project") ?? "");
     setProjectId(params.get("projectId") ?? "");
     setDate(localDate());
+    setHubHref(serviceBaseUrl("hub"));
     function receiveHubAck(event: MessageEvent) {
-      if (event.origin !== "http://localhost:3003") return;
+      if (event.origin !== serviceOrigin("hub")) return;
       if (event.data?.channel !== "conya-project-hub" || event.data?.version !== 1) return;
       if (event.data.type === "project-record-saved") setSaveStatus("Saved to Project Hub.");
       if (event.data.type === "project-record-save-rejected") setSaveStatus(event.data.error || "The Project Hub rejected the save.");
@@ -347,7 +350,7 @@ export default function Home() {
 
   function saveToProjectHub() {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("hubOrigin") !== "http://localhost:3003" || !projectId || !window.opener) {
+    if (params.get("hubOrigin") !== serviceOrigin("hub") || !projectId || !window.opener) {
       setSaveStatus("Open this workflow from the Project Hub to enable direct saving.");
       return;
     }
@@ -372,18 +375,18 @@ export default function Home() {
         summary,
         open: openItems.length > 0,
       },
-    }, "http://localhost:3003");
+    }, serviceOrigin("hub"));
     setSaveStatus("Save request sent to the Project Hub.");
   }
 
   return (
     <main className="shell">
       <header className="topbar">
-        <a className="brand" href="http://localhost:3003" aria-label="Open Conya Project Hub">conya<b>.</b></a>
+        <a className="brand" href={hubHref} aria-label="Open Conya Project Hub">conya<b>.</b></a>
         <span className="tool-label">Site inspection checklist</span>
         <div className="topbar-actions">
           <div className="theme-controls-slot" />
-          <a className="hub-link" href="http://localhost:3003">Project Hub</a>
+          <a className="hub-link" href={hubHref}>Project Hub</a>
         </div>
       </header>
 

@@ -2,6 +2,7 @@
 
 import { ChangeEvent, DragEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { mountThemeControls } from "../../../shared/theme-controls.mjs";
+import { appBasePath, serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
 
 type Severity = "low" | "medium" | "high" | "unassessed";
 type Defect = { description: string; severity: Severity; photoRefs: string[] };
@@ -147,6 +148,7 @@ export default function Home() {
   const [projectName, setProjectName] = useState("");
   const [projectId, setProjectId] = useState("");
   const [saveStatus, setSaveStatus] = useState("");
+  const [hubHref, setHubHref] = useState("");
 
   useEffect(() => {
     const activeUrls = photoUrls.current;
@@ -154,7 +156,8 @@ export default function Home() {
     setProjectName(params.get("project") ?? "");
     setProjectId(params.get("projectId") ?? "");
     setDate(localDate());
-    fetch("/api/generate")
+    setHubHref(serviceBaseUrl("hub"));
+    fetch(`${appBasePath("photo-report")}/api/generate`)
       .then(async (response) => {
         if (!response.ok) throw new Error("Could not check the optional model configuration.");
         const data = (await response.json()) as { providers?: ProviderInfo[]; defaultProvider?: ProviderId | null };
@@ -162,9 +165,9 @@ export default function Home() {
         setProviders(available);
         setSelectedProvider(data.defaultProvider ?? available[0]?.id ?? "");
       })
-      .catch(() => setProviderAvailable(false));
+      .catch(() => setProviders([]));
     function receiveHubAck(event: MessageEvent) {
-      if (event.origin !== "http://localhost:3003") return;
+      if (event.origin !== serviceOrigin("hub")) return;
       if (event.data?.channel !== "conya-project-hub" || event.data?.version !== 1) return;
       if (event.data.type === "project-record-saved") setSaveStatus("Saved to Project Hub.");
       if (event.data.type === "project-record-save-rejected") setSaveStatus(event.data.error || "The Project Hub rejected the save.");
@@ -223,7 +226,7 @@ export default function Home() {
   function saveToProjectHub() {
     if (!report) return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get("hubOrigin") !== "http://localhost:3003" || !projectId || !window.opener) {
+    if (params.get("hubOrigin") !== serviceOrigin("hub") || !projectId || !window.opener) {
       setSaveStatus("Open this workflow from the Project Hub to enable direct saving.");
       return;
     }
@@ -249,7 +252,7 @@ export default function Home() {
         summary,
         open: report.defects.length > 0,
       },
-    }, "http://localhost:3003");
+    }, serviceOrigin("hub"));
     setSaveStatus("Save request sent to the Project Hub.");
   }
 
@@ -291,7 +294,7 @@ export default function Home() {
         mimeType: file.type,
         base64: await fileAsBase64(file),
       })));
-      const response = await fetch("/api/generate", {
+      const response = await fetch(`${appBasePath("photo-report")}/api/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -321,7 +324,7 @@ export default function Home() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <a className="brand" href="http://localhost:3003" aria-label="Open Conya Project Hub">
+        <a className="brand" href={hubHref} aria-label="Open Conya Project Hub">
           <span className="brand-mark">C</span>
           <span>conya<span className="brand-period">.</span></span>
         </a>
@@ -329,7 +332,7 @@ export default function Home() {
         <div className="topbar-actions">
           <span className="draft-chip"><span className="status-dot" /> Local by default</span>
           <div className="theme-controls-slot" />
-          <a className="hub-link" href="http://localhost:3003">Project Hub</a>
+          <a className="hub-link" href={hubHref}>Project Hub</a>
         </div>
       </header>
 

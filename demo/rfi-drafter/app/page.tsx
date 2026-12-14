@@ -2,6 +2,7 @@
 
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import { mountThemeControls } from "../../../shared/theme-controls.mjs";
+import { appBasePath, serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
 
 type DraftKind = "rfi" | "variation";
 type SourcePage = { page: number; text: string };
@@ -176,6 +177,7 @@ export default function Home() {
   const [projectName, setProjectName] = useState("");
   const [projectId, setProjectId] = useState("");
   const [saveStatus, setSaveStatus] = useState("");
+  const [hubHref, setHubHref] = useState("");
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
   const [providerId, setProviderId] = useState("");
   const [consent, setConsent] = useState(false);
@@ -186,8 +188,9 @@ export default function Home() {
     const params = new URLSearchParams(window.location.search);
     setProjectName(params.get("project") ?? "");
     setProjectId(params.get("projectId") ?? "");
+    setHubHref(serviceBaseUrl("hub"));
     function receiveHubAck(event: MessageEvent) {
-      if (event.origin !== "http://localhost:3003") return;
+      if (event.origin !== serviceOrigin("hub")) return;
       if (event.data?.channel !== "conya-project-hub" || event.data?.version !== 1) return;
       if (event.data.type === "project-record-saved") setSaveStatus("Saved to Project Hub.");
       if (event.data.type === "project-record-save-rejected") setSaveStatus(event.data.error || "The Project Hub rejected the save.");
@@ -198,7 +201,7 @@ export default function Home() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/draft")
+    fetch(`${appBasePath("rfi-drafter")}/api/draft`)
       .then((response) => (response.ok ? response.json() : { providers: [] }))
       .then((result: { providers?: ProviderInfo[]; defaultProvider?: string | null }) => {
         if (!active || !Array.isArray(result.providers)) return;
@@ -307,7 +310,7 @@ export default function Home() {
     }
     setAiBusy(true);
     try {
-      const response = await fetch("/api/draft", {
+      const response = await fetch(`${appBasePath("rfi-drafter")}/api/draft`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -351,7 +354,7 @@ export default function Home() {
   function saveToProjectHub() {
     if (!draft) return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get("hubOrigin") !== "http://localhost:3003" || !projectId || !window.opener) {
+    if (params.get("hubOrigin") !== serviceOrigin("hub") || !projectId || !window.opener) {
       setSaveStatus("Open this workflow from the Project Hub to enable direct saving.");
       return;
     }
@@ -376,18 +379,18 @@ export default function Home() {
         summary,
         open: false,
       },
-    }, "http://localhost:3003");
+    }, serviceOrigin("hub"));
     setSaveStatus("Save request sent to the Project Hub.");
   }
 
   return (
     <main className="shell">
       <header className="topbar">
-        <a className="brand" href="http://localhost:3003" aria-label="Open Conya Project Hub">conya<b>.</b></a>
+        <a className="brand" href={hubHref} aria-label="Open Conya Project Hub">conya<b>.</b></a>
         <span className="tool-label">RFI and variation drafts</span>
         <div className="topbar-actions">
           <div className="theme-controls-slot" />
-          <a className="hub-link" href="http://localhost:3003">Project Hub</a>
+          <a className="hub-link" href={hubHref}>Project Hub</a>
         </div>
       </header>
 

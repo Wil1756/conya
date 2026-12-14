@@ -58,6 +58,18 @@ import {
   saveEvidenceBlob,
   validateEvidenceFile,
 } from "../../../shared/project-hub-evidence.mjs";
+import { serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
+
+// The tools are separate services on the same domain, so a save can arrive from
+// the Hub's own origin (deployed) or from a tool's local port (development).
+function allowedWorkflowOrigins() {
+  return new Set([
+    window.location.origin,
+    serviceOrigin("photo-report"),
+    serviceOrigin("rfi-drafter"),
+    serviceOrigin("checklist"),
+  ]);
+}
 
 type Project = {
   id: string;
@@ -390,7 +402,7 @@ export default function Home() {
   useEffect(() => {
     if (!hydrated) return;
     function receiveWorkflowSave(event: MessageEvent) {
-      const result = saveMessageToStore(latestStore.current, event.origin, event.data);
+      const result = saveMessageToStore(latestStore.current, event.origin, event.data, allowedWorkflowOrigins());
       if (!result.ok) {
         setError(result.error || "Rejected: invalid workflow save.");
         setNotice("");
@@ -935,11 +947,11 @@ export default function Home() {
     downloadBlob(new Blob([markdown], { type: "text/markdown;charset=utf-8" }), `${estimate.title.trim().replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "estimate"}-draft.md`);
   }
 
-  function openWorkflow(port: number, project: Project) {
-    const url = new URL(`http://localhost:${port}/`);
+  function openWorkflow(tool: "photo-report" | "rfi-drafter" | "checklist", project: Project) {
+    const url = new URL(`${serviceBaseUrl(tool)}/`);
     url.searchParams.set("project", project.name);
     url.searchParams.set("projectId", project.id);
-    url.searchParams.set("hubOrigin", "http://localhost:3003");
+    url.searchParams.set("hubOrigin", window.location.origin);
     window.open(url.toString(), "_blank");
   }
 
@@ -1306,21 +1318,21 @@ export default function Home() {
                   <h3>Photo / daily report</h3>
                   <p className="muted">Review photos and field notes into a dated daily record.</p>
                   <div className="workflow-actions">
-                    <button className="link-button" type="button" disabled={!hydrated || evidenceBusy} onClick={() => openWorkflow(3000, selectedProject)}>Open workflow</button>
+                    <button className="link-button" type="button" disabled={!hydrated || evidenceBusy} onClick={() => openWorkflow("photo-report", selectedProject)}>Open workflow</button>
                   </div>
                 </article>
                 <article className="card workflow-card">
                   <h3>RFI / variation</h3>
                   <p className="muted">Draft a source-backed question or noncommittal variation response.</p>
                   <div className="workflow-actions">
-                    <button className="link-button" type="button" disabled={!hydrated || evidenceBusy} onClick={() => openWorkflow(3001, selectedProject)}>Open workflow</button>
+                    <button className="link-button" type="button" disabled={!hydrated || evidenceBusy} onClick={() => openWorkflow("rfi-drafter", selectedProject)}>Open workflow</button>
                   </div>
                 </article>
                 <article className="card workflow-card">
                   <h3>Civil checklist</h3>
                   <p className="muted">Record item notes, evidence references, statuses, and follow-up.</p>
                   <div className="workflow-actions">
-                    <button className="link-button" type="button" disabled={!hydrated || evidenceBusy} onClick={() => openWorkflow(3002, selectedProject)}>Open workflow</button>
+                    <button className="link-button" type="button" disabled={!hydrated || evidenceBusy} onClick={() => openWorkflow("checklist", selectedProject)}>Open workflow</button>
                   </div>
                 </article>
               </div>
