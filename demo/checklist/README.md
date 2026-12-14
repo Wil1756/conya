@@ -1,5 +1,27 @@
-# Checklist demo
+# Conya Checklist
 
-Placeholder for a future workflow that helps construction teams create and complete practical jobsite checklists.
+Phase 3 prototype for preparing a reviewable civil site checklist with local photo evidence and item notes.
 
-Implementation begins in a later phase. No app, AI integration, or workflow is included in Phase 0.
+## Run locally
+
+```sh
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). This standalone demo needs no account, API key, database, or external service.
+
+## Workflow
+
+1. Select the concrete pour, excavation, health and safety, or quality assurance checklist, or add items to a custom checklist.
+2. Record notes and attach JPEG, PNG, or WebP evidence to the relevant item. Photos are previewed locally.
+3. Optionally select **Suggest from note**. Simple local phrase rules suggest **Suggested complete** or **Needs action** only when a clear positive or issue phrase is present in that item's note. Ambiguous notes leave the status unchanged. Choose or revise every status yourself.
+4. Review the open-items summary and export a Markdown draft with checklist notes and photo filenames.
+
+## Privacy, review, and limitations
+
+- Notes and photos remain in browser memory; no upload, API, database, or persistence is used. Reloading or closing the page discards the working session.
+- The suggestion helper examines only explicit text in each checklist note. It is not AI and does not infer a site outcome, measurement, or compliance result. It does not inspect photo pixels.
+- Photo previews are local object URLs. Markdown exports contain filenames as references only; image files are not embedded and must be retained separately.
+- A suggested status is not verified. The export is a draft for human review, not a regulatory/legal compliance determination or a replacement for applicable project procedures or qualified inspection.
+- The prototype has no authentication, collaboration, audit history, persistent storage, offline asset management, or construction-system integration. Photo upload is limited to eight JPEG/PNG/WebP files per checklist, five MB per file and 12 MB total.
