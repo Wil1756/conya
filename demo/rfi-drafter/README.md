@@ -2,6 +2,8 @@
 
 Phase 2 prototype: use a PDF or plain-text project instruction to prepare an editable RFI or variation-response draft with quoted source excerpts and page references.
 
+Part of the [Conya site-supervisor workflow](../../README.md): use the [Photo Report](../photo-report) for daily records, the [Civil Checklist](../checklist) for item-by-item checks, and the [weekly report routine](../../docs/weekly-report.md) to review manually exported records.
+
 ## Run locally
 
 ```sh

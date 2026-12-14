@@ -2,6 +2,8 @@
 
 A mobile-friendly Phase 1 demo for turning site photos and rough field notes into an editable, structured daily report and defect list.
 
+Part of the [Conya site-supervisor workflow](../../README.md): use the [Civil Checklist](../checklist) for item-by-item checks, the [RFI and Variation Drafter](../rfi-drafter) for document-backed questions, and the [weekly report routine](../../docs/weekly-report.md) to combine exported Markdown.
+
 ## Run locally
 
 ```sh
