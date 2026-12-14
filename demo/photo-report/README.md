@@ -15,19 +15,28 @@ Open [http://localhost:3000](http://localhost:3000). No account, API key, databa
 
 ## Modes and privacy
 
-- **Local demo mode** is rules-based, not an AI model. It runs entirely in the browser, organizes supplied notes, flags only explicitly mentioned defect keywords, and never claims to have interpreted photo contents. Notes and images are not uploaded or stored.
-- **Optional Gemini mode** is off unless `GEMINI_API_KEY` is configured and the user explicitly opts in. It sends selected images and notes to Google. Unpaid Gemini terms may allow submitted content to improve Google products and human review; do not use confidential site records. Free access, quotas, model availability, terms, and regional eligibility can change. This is not a guaranteed-free or tested provider integration.
+- **Local demo mode** is rules-based, not an AI model. It runs entirely in the browser, organizes supplied notes, flags only explicitly mentioned defect keywords, and never claims to have interpreted photo contents. Notes and images are not uploaded or stored. This is the default.
+- **Optional AI mode** uses one provider. It is off until a free key is set on the server and the user explicitly opts in. The checkbox names the provider and model that will receive the notes and photos. Free plans may use submitted content to improve their products or review it by hand, so do not send confidential site records. Free access, quotas, model availability, terms, and regional eligibility can change.
 
-Copy `.env.example` to `.env.local` and set `GEMINI_API_KEY` only if you choose to configure the optional provider. `GEMINI_MODEL` may select another model available to your account; it defaults to `gemini-2.5-flash`. Keys are read only by the server route and must never be exposed in client code or committed. Restart the dev server after changing environment variables.
+All three providers are free to use:
+
+| Provider | Env vars | Free limit, roughly |
+| --- | --- | --- |
+| Gemini free tier | `GEMINI_API_KEY`, `GEMINI_MODEL` | Per-project daily limit in Google AI Studio |
+| OpenRouter free model | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | 20 requests a minute, 50 a day |
+| Ollama on your machine | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | No limit; needs a local install |
+
+Copy `.env.example` to `.env.local` and set one provider. Leave `AI_PROVIDER` empty to use the first provider that has a key, in this order: Gemini, OpenRouter, Ollama. The route does not switch provider after a failed call: you see the reason and can press again or use local mode. Keys are read only by the server route and must never be exposed in client code or committed. Restart the dev server after changing environment variables.
 
 The generated report is always a draft for human review. Review facts, severity, and photo references before using or sharing it. Exports are Markdown downloads; there is no server-side persistence, authentication, team workflow, or PDF export.
 
 ## Report schema
 
-The API and editor use this structured report shape (`severity` is `low`, `medium`, `high`, or `unassessed`):
+The API answers with `{ report, meta }`. `meta` names the provider, the model and the time taken. The report shape is fixed by `schemaVersion` (`severity` is `low`, `medium`, `high`, or `unassessed`):
 
 ```ts
 type DailyReport = {
+  schemaVersion: 1;
   date: string;
   location: string;
   weather: string;

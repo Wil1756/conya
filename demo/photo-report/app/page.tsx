@@ -5,6 +5,7 @@ import { ChangeEvent, DragEvent, FormEvent, useEffect, useMemo, useRef, useState
 type Severity = "low" | "medium" | "high" | "unassessed";
 type Defect = { description: string; severity: Severity; photoRefs: string[] };
 type DailyReport = {
+  schemaVersion: 1;
   date: string;
   location: string;
   weather: string;
@@ -14,7 +15,9 @@ type DailyReport = {
   recommendations: string[];
 };
 type Photo = { id: string; file: File; preview: string };
-type ReportMode = "local" | "gemini";
+type ProviderId = "gemini" | "openrouter" | "ollama";
+type ProviderInfo = { id: ProviderId; label: string; model: string };
+type ReportMode = "local" | ProviderId;
 
 const MAX_PHOTOS = 8;
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -56,6 +59,7 @@ function makeLocalReport(input: { date: string; location: string; weather: strin
   }
 
   return {
+    schemaVersion: 1,
     date: input.date,
     location: input.location,
     weather: input.weather,
@@ -130,8 +134,9 @@ export default function Home() {
   const [date, setDate] = useState("");
   const [location, setLocation] = useState("");
   const [weather, setWeather] = useState("");
-  const [providerAvailable, setProviderAvailable] = useState(false);
-  const [useGemini, setUseGemini] = useState(false);
+  const [providers, setProviders] = useState<ProviderInfo[]>([]);
+  const [selectedProvider, setSelectedProvider] = useState<string>("");
+  const [useAi, setUseAi] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -146,14 +151,17 @@ export default function Home() {
     fetch("/api/generate")
       .then(async (response) => {
         if (!response.ok) throw new Error("Could not check the optional model configuration.");
-        const data = (await response.json()) as { providerAvailable?: boolean };
-        setProviderAvailable(Boolean(data.providerAvailable));
+        const data = (await response.json()) as { providers?: ProviderInfo[]; defaultProvider?: ProviderId | null };
+        const available = Array.isArray(data.providers) ? data.providers : [];
+        setProviders(available);
+        setSelectedProvider(data.defaultProvider ?? available[0]?.id ?? "");
       })
-      .catch(() => setProviderAvailable(false));
+      .catch(() => setProviders([]));
     return () => activeUrls.forEach((url) => URL.revokeObjectURL(url));
   }, []);
 
   const photoNames = useMemo(() => photos.map((photo) => photo.file.name), [photos]);
+  const selectedProviderInfo = providers.find((item) => item.id === selectedProvider) ?? providers[0] ?? null;
 
   function addPhotos(files: FileList | File[]) {
     setError("");
@@ -218,13 +226,13 @@ export default function Home() {
       setError("Add at least one site note or photo to create a report.");
       return;
     }
-    if (useGemini && !providerAvailable) {
-      setError("Gemini is not configured. Add GEMINI_API_KEY on the server or switch to local demo mode.");
+    if (useAi && !selectedProviderInfo) {
+      setError("No AI provider is configured on this server. Use local demo mode.");
       return;
     }
     setBusy(true);
     try {
-      if (!useGemini) {
+      if (!useAi) {
         setReport(makeLocalReport({ date, location, weather, notes, photoNames }));
         setMode("local");
         return;
@@ -243,13 +251,17 @@ export default function Home() {
           weather,
           notes,
           photos: requestPhotos,
-          provider: "gemini",
+          provider: selectedProviderInfo?.id,
         }),
       });
-      const data = (await response.json()) as { report?: DailyReport; mode?: ReportMode; error?: string };
-      if (!response.ok || !data.report || !data.mode) throw new Error(data.error || "The report could not be generated.");
+      const data = (await response.json()) as {
+        report?: DailyReport;
+        meta?: { provider: ProviderId; model: string };
+        error?: string;
+      };
+      if (!response.ok || !data.report || !data.meta) throw new Error(data.error || "The report could not be generated.");
       setReport(data.report);
-      setMode(data.mode);
+      setMode(data.meta.provider);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The report could not be generated. Try again.");
     } finally {
@@ -335,21 +347,29 @@ export default function Home() {
             <span className="character-count">{notes.length.toLocaleString()} / 10,000</span>
           </label>
 
-          <div className={`mode-card${providerAvailable ? " provider-ready" : ""}`}>
-            <div className="mode-icon" aria-hidden="true">{providerAvailable ? "✳" : "◎"}</div>
+          <div className={`mode-card${selectedProviderInfo ? " provider-ready" : ""}`}>
+            <div className="mode-icon" aria-hidden="true">{selectedProviderInfo ? "✳" : "◎"}</div>
             <div className="mode-copy">
-              <strong>{providerAvailable ? "Optional Gemini model available" : "Local demo mode"}</strong>
-              <p>{providerAvailable ? "Off by default. Local mode runs entirely in your browser; notes and photos are not uploaded." : "Rules-based and browser-only. Notes and photos are not uploaded or stored; photo contents are not interpreted."}</p>
-              {providerAvailable && (
+              <strong>{selectedProviderInfo ? `Optional ${selectedProviderInfo.label} model available` : "Local demo mode"}</strong>
+              <p>{selectedProviderInfo ? "Off by default. Local mode runs entirely in your browser; notes and photos are not uploaded." : "Rules-based and browser-only. Notes and photos are not uploaded or stored; photo contents are not interpreted."}</p>
+              {providers.length > 1 && (
                 <label className="consent-toggle">
-                  <input type="checkbox" checked={useGemini} onChange={(event) => setUseGemini(event.target.checked)} />
-                  <span>Send my notes and selected photos to Google Gemini for this report</span>
+                  <span>Provider</span>
+                  <select value={selectedProvider} onChange={(event) => setSelectedProvider(event.target.value)}>
+                    {providers.map((item) => <option key={item.id} value={item.id}>{item.label} — {item.model}</option>)}
+                  </select>
+                </label>
+              )}
+              {selectedProviderInfo && (
+                <label className="consent-toggle">
+                  <input type="checkbox" checked={useAi} onChange={(event) => setUseAi(event.target.checked)} />
+                  <span>Send my notes and selected photos to {selectedProviderInfo.label} ({selectedProviderInfo.model}) for this report</span>
                 </label>
               )}
             </div>
           </div>
-          {providerAvailable && useGemini && (
-            <p className="privacy-warning"><strong>Before you continue:</strong> notes and images will leave this browser and be sent to Google. Unpaid Gemini content may be used to improve Google products or reviewed by humans. Do not send confidential records. Free-tier eligibility and quotas are not guaranteed.</p>
+          {useAi && selectedProviderInfo && (
+            <p className="privacy-warning"><strong>Before you continue:</strong> notes and images will leave this browser and be sent to {selectedProviderInfo.label}. Free plans may use content to improve their products or review it by hand. Do not send confidential records. Free limits are not guaranteed.</p>
           )}
           {error && <p className="error-message" role="alert">{error}</p>}
           <button type="submit" className="generate-button" disabled={busy}>
@@ -361,7 +381,7 @@ export default function Home() {
         <section className="report-panel" aria-live="polite">
           <div className="panel-heading report-heading">
             <div><span className="step-number">02</span><h2>Review the report</h2></div>
-            {report && <span className={`mode-pill ${mode === "gemini" ? "mode-ai" : ""}`}>{mode === "gemini" ? "Gemini draft" : "Local demo"}</span>}
+            {report && <span className={`mode-pill ${mode && mode !== "local" ? "mode-ai" : ""}`}>{mode && mode !== "local" ? `${providers.find((item) => item.id === mode)?.label ?? mode} draft` : "Local demo"}</span>}
           </div>
           {!report ? (
             <div className="empty-report">
