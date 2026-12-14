@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, useMemo, useState } from "react";
+import { ChangeEvent, useEffect, useMemo, useState } from "react";
 
 type DraftKind = "rfi" | "variation";
 type SourcePage = { page: number; text: string };
@@ -158,6 +158,11 @@ export default function Home() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [projectName, setProjectName] = useState("");
+
+  useEffect(() => {
+    setProjectName(new URLSearchParams(window.location.search).get("project") ?? "");
+  }, []);
 
   const selectedReferences = useMemo(
     () => document?.pages.filter((page) => selectedPages.includes(page.page)) ?? [],
@@ -225,6 +230,12 @@ export default function Home() {
         <a className="brand" href="#" aria-label="Conya home">conya<b>.</b></a>
         <span className="private">Phase 2 · Local document demo</span>
       </header>
+
+      {projectName && (
+        <div role="status" style={{ background: "#edf7f2", borderBottom: "1px solid #b9d9c9", color: "#15533d", padding: "9px 24px", fontWeight: 700 }}>
+          Project context: {projectName}
+        </div>
+      )}
 
       <section className="hero">
         <div className="eyebrow">SITE PAPERWORK / PHASE 02</div>

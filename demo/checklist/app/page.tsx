@@ -204,6 +204,7 @@ export default function Home() {
   const [site, setSite] = useState("");
   const [newItem, setNewItem] = useState("");
   const [error, setError] = useState("");
+  const [projectName, setProjectName] = useState("");
   const photoUrls = useRef(new Set<string>());
   const currentItems = checklists[checklistId];
   const checklistName = useMemo(
@@ -221,6 +222,7 @@ export default function Home() {
 
   useEffect(() => {
     const activePhotoUrls = photoUrls.current;
+    setProjectName(new URLSearchParams(window.location.search).get("project") ?? "");
     setDate(localDate());
     return () => activePhotoUrls.forEach((url) => URL.revokeObjectURL(url));
   }, []);
@@ -333,6 +335,12 @@ export default function Home() {
         <a className="brand" href="#" aria-label="Conya home">conya<b>.</b></a>
         <span className="private">Phase 3 · Local checklist demo</span>
       </header>
+
+      {projectName && (
+        <div role="status" style={{ background: "#edf7f2", borderBottom: "1px solid #b9d9c9", color: "#15533d", padding: "9px 24px", fontWeight: 700 }}>
+          Project context: {projectName}
+        </div>
+      )}
 
       <section className="hero">
         <div className="eyebrow">SITE RECORDS / PHASE 03</div>
