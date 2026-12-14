@@ -159,9 +159,21 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [projectName, setProjectName] = useState("");
+  const [projectId, setProjectId] = useState("");
+  const [saveStatus, setSaveStatus] = useState("");
 
   useEffect(() => {
-    setProjectName(new URLSearchParams(window.location.search).get("project") ?? "");
+    const params = new URLSearchParams(window.location.search);
+    setProjectName(params.get("project") ?? "");
+    setProjectId(params.get("projectId") ?? "");
+    function receiveHubAck(event: MessageEvent) {
+      if (event.origin !== "http://localhost:3003") return;
+      if (event.data?.channel !== "conya-project-hub" || event.data?.version !== 1) return;
+      if (event.data.type === "project-record-saved") setSaveStatus("Saved to Project Hub.");
+      if (event.data.type === "project-record-save-rejected") setSaveStatus(event.data.error || "The Project Hub rejected the save.");
+    }
+    window.addEventListener("message", receiveHubAck);
+    return () => window.removeEventListener("message", receiveHubAck);
   }, []);
 
   const selectedReferences = useMemo(
@@ -222,6 +234,38 @@ export default function Home() {
       return;
     }
     setDraft(createDraft(kind, document, subject.trim(), issue.trim(), questions.trim(), responsePoints.trim(), selectedReferences));
+  }
+
+  function saveToProjectHub() {
+    if (!draft) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("hubOrigin") !== "http://localhost:3003" || !projectId || !window.opener) {
+      setSaveStatus("Open this workflow from the Project Hub to enable direct saving.");
+      return;
+    }
+    const summary = [
+      `Source document: ${draft.sourceName}`,
+      `Subject: ${draft.subject || "Draft"}`,
+      `Matter:\n${draft.issue || "Not provided"}`,
+      draft.kind === "rfi"
+        ? `Questions:\n${draft.questions || "Not provided"}`
+        : `Response points:\n${draft.responsePoints || "Not provided"}`,
+      `Suggested wording:\n${draft.wording}`,
+      `Source pages:\n${draft.references.length ? draft.references.map((source) => `p. ${source.page}`).join(", ") : "None"}`,
+    ].join("\n\n");
+    window.opener.postMessage({
+      channel: "conya-project-hub",
+      version: 1,
+      type: "project-record-save",
+      projectId,
+      record: {
+        type: draft.kind,
+        title: `${draft.kind === "rfi" ? "RFI draft" : "Variation draft"} — ${draft.subject || "Draft"}`,
+        summary,
+        open: false,
+      },
+    }, "http://localhost:3003");
+    setSaveStatus("Save request sent to the Project Hub.");
   }
 
   return (
@@ -308,9 +352,11 @@ export default function Home() {
               <div className="editor-header">
                 <div><span className="eyebrow">02 / REVIEW &amp; EDIT</span><h2 id="draft-heading">{draft.kind === "rfi" ? "RFI draft" : "Variation response draft"}</h2></div>
                 <div className="editor-actions">
+                  {projectId && <button type="button" className="button secondary" onClick={saveToProjectHub}>Save to Project Hub</button>}
                   <button type="button" className="button secondary" onClick={() => downloadMarkdown(draft)}>Export .md</button>
                 </div>
               </div>
+              {saveStatus && <p role="status" className="hint">{saveStatus}</p>}
               <span className="draft-label">WORKING DRAFT · HUMAN REVIEW REQUIRED</span>
               <p className="notice"><strong>Not legal advice or a final claim position.</strong> Verify all facts and source pages. Check the executed contract, notices, approvals, and applicable review process with an authorised person before issue.</p>
               <label className="field">

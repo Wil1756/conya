@@ -138,10 +138,14 @@ export default function Home() {
   const [mode, setMode] = useState<ReportMode | null>(null);
   const [report, setReport] = useState<DailyReport | null>(null);
   const [projectName, setProjectName] = useState("");
+  const [projectId, setProjectId] = useState("");
+  const [saveStatus, setSaveStatus] = useState("");
 
   useEffect(() => {
     const activeUrls = photoUrls.current;
-    setProjectName(new URLSearchParams(window.location.search).get("project") ?? "");
+    const params = new URLSearchParams(window.location.search);
+    setProjectName(params.get("project") ?? "");
+    setProjectId(params.get("projectId") ?? "");
     setDate(localDate());
     fetch("/api/generate")
       .then(async (response) => {
@@ -150,7 +154,17 @@ export default function Home() {
         setProviderAvailable(Boolean(data.providerAvailable));
       })
       .catch(() => setProviderAvailable(false));
-    return () => activeUrls.forEach((url) => URL.revokeObjectURL(url));
+    function receiveHubAck(event: MessageEvent) {
+      if (event.origin !== "http://localhost:3003") return;
+      if (event.data?.channel !== "conya-project-hub" || event.data?.version !== 1) return;
+      if (event.data.type === "project-record-saved") setSaveStatus("Saved to Project Hub.");
+      if (event.data.type === "project-record-save-rejected") setSaveStatus(event.data.error || "The Project Hub rejected the save.");
+    }
+    window.addEventListener("message", receiveHubAck);
+    return () => {
+      activeUrls.forEach((url) => URL.revokeObjectURL(url));
+      window.removeEventListener("message", receiveHubAck);
+    };
   }, []);
 
   const photoNames = useMemo(() => photos.map((photo) => photo.file.name), [photos]);
@@ -194,6 +208,39 @@ export default function Home() {
       photoUrls.current.delete(removed.preview);
     }
     setPhotos((current) => current.filter((photo) => photo.id !== id));
+  }
+
+  function saveToProjectHub() {
+    if (!report) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("hubOrigin") !== "http://localhost:3003" || !projectId || !window.opener) {
+      setSaveStatus("Open this workflow from the Project Hub to enable direct saving.");
+      return;
+    }
+    const defectSummary = report.defects.length
+      ? report.defects.map((defect) => `${severityLabels[defect.severity]}: ${defect.description}`).join("\n")
+      : "No defects recorded.";
+    const summary = [
+      `Date: ${report.date || "Not provided"}`,
+      `Location: ${report.location || "Not provided"}`,
+      `Weather: ${report.weather || "Not provided"}`,
+      `Activities:\n${report.activities.length ? report.activities.join("\n") : "None recorded"}`,
+      `Defects:\n${defectSummary}`,
+      `Recommendations:\n${report.recommendations.length ? report.recommendations.join("\n") : "None recorded"}`,
+    ].join("\n\n");
+    window.opener.postMessage({
+      channel: "conya-project-hub",
+      version: 1,
+      type: "project-record-save",
+      projectId,
+      record: {
+        type: "daily-log",
+        title: `Daily report — ${report.date || "draft"}`,
+        summary,
+        open: report.defects.length > 0,
+      },
+    }, "http://localhost:3003");
+    setSaveStatus("Save request sent to the Project Hub.");
   }
 
   function onFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -374,8 +421,12 @@ export default function Home() {
             <div className="report-editor">
               <div className="report-title-row">
                 <div><span className="report-kicker">DAILY SITE REPORT</span><h3>Field report</h3></div>
-                <button className="export-button" type="button" onClick={() => downloadMarkdown(report)}>↓ <span>Export .md</span></button>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  {projectId && <button className="export-button" type="button" onClick={saveToProjectHub}>Save to Project Hub</button>}
+                  <button className="export-button" type="button" onClick={() => downloadMarkdown(report)}>↓ <span>Export .md</span></button>
+                </div>
               </div>
+              {saveStatus && <p role="status" className="form-footnote">{saveStatus}</p>}
               <div className="report-fields">
                 <label className="field"><span>Date</span><input type="date" value={report.date} onChange={(event) => updateReport("date", event.target.value)} /></label>
                 <label className="field"><span>Location</span><input value={report.location} onChange={(event) => updateReport("location", event.target.value)} placeholder="Not provided" maxLength={120} /></label>

@@ -57,3 +57,50 @@ export function recordsForProject(store, projectId) {
 export function openItemsForProject(store, projectId) {
   return recordsForProject(store, projectId).filter((record) => record.open);
 }
+
+const CHILD_ORIGINS = new Set([
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "http://localhost:3002",
+]);
+
+const RECORD_TYPES = new Set(["daily-log", "rfi", "variation", "checklist"]);
+
+export function saveMessageToStore(store, origin, message) {
+  if (!CHILD_ORIGINS.has(origin)) {
+    return { ok: false, error: "Rejected: workflow origin is not allowed." };
+  }
+  if (!message || typeof message !== "object") {
+    return { ok: false, error: "Rejected: invalid save message." };
+  }
+  if (message.channel !== "conya-project-hub" || message.version !== 1 || message.type !== "project-record-save") {
+    return { ok: false, error: "Rejected: invalid message schema." };
+  }
+  if (typeof message.projectId !== "string" || !getProject(store, message.projectId)) {
+    return { ok: false, error: "Rejected: project was not found in this browser." };
+  }
+  const record = message.record;
+  if (!record || typeof record !== "object") {
+    return { ok: false, error: "Rejected: record is missing." };
+  }
+  if (!RECORD_TYPES.has(record.type)) {
+    return { ok: false, error: "Rejected: workflow record type is not allowed." };
+  }
+  if (typeof record.title !== "string" || record.title.trim().length < 1 || record.title.trim().length > 200) {
+    return { ok: false, error: "Rejected: record title must be 1–200 characters." };
+  }
+  if (typeof record.summary !== "string" || record.summary.trim().length < 1 || record.summary.trim().length > 10_000) {
+    return { ok: false, error: "Rejected: record summary must be 1–10,000 characters." };
+  }
+  if (typeof record.open !== "boolean") {
+    return { ok: false, error: "Rejected: open status must be true or false." };
+  }
+  const result = addRecord(store, {
+    projectId: message.projectId,
+    type: record.type,
+    title: record.title,
+    summary: record.summary,
+    open: record.open,
+  });
+  return { ok: true, store: result.store, record: result.record };
+}

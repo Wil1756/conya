@@ -7,6 +7,7 @@ import {
   createStore,
   openItemsForProject,
   recordsForProject,
+  saveMessageToStore,
   updateRecord,
 } from "../../../shared/project-hub-store.mjs";
 
@@ -90,6 +91,41 @@ export default function Home() {
     }
   }, [store, hydrated]);
 
+  useEffect(() => {
+    if (!hydrated) return;
+    function receiveWorkflowSave(event: MessageEvent) {
+      const result = saveMessageToStore(store, event.origin, event.data);
+      if (!result.ok) {
+        setError(result.error || "Rejected: invalid workflow save.");
+        setNotice("");
+        if (event.source && "postMessage" in event.source) {
+          const source = event.source as Window;
+          source.postMessage({
+            channel: "conya-project-hub",
+            version: 1,
+            type: "project-record-save-rejected",
+            error: result.error || "Rejected: invalid workflow save.",
+          }, event.origin);
+        }
+        return;
+      }
+      setStore(result.store as Store);
+      setNotice("Reviewed workflow result saved to project history.");
+      setError("");
+      if (event.source && "postMessage" in event.source) {
+        const source = event.source as Window;
+        source.postMessage({
+          channel: "conya-project-hub",
+          version: 1,
+          type: "project-record-saved",
+          recordId: result.record?.id,
+        }, event.origin);
+      }
+    }
+    window.addEventListener("message", receiveWorkflowSave);
+    return () => window.removeEventListener("message", receiveWorkflowSave);
+  }, [store, hydrated]);
+
   const selectedProject = useMemo(
     () => store.projects.find((project) => project.id === selectedProjectId) ?? null,
     [store.projects, selectedProjectId],
@@ -164,6 +200,14 @@ export default function Home() {
   function reopenRecord(record: HubRecord) {
     setStore(updateRecord(store, record.id, { open: true }) as Store);
     setNotice("Record returned to open items.");
+  }
+
+  function openWorkflow(port: number, project: Project) {
+    const url = new URL(`http://localhost:${port}/`);
+    url.searchParams.set("project", project.name);
+    url.searchParams.set("projectId", project.id);
+    url.searchParams.set("hubOrigin", "http://localhost:3003");
+    window.open(url.toString(), "_blank");
   }
 
   function exportBackup() {
@@ -255,21 +299,21 @@ export default function Home() {
                   <h3>Photo / daily report</h3>
                   <p className="muted">Review photos and field notes into a dated daily record.</p>
                   <div className="workflow-actions">
-                    <a className="link-button" href={`http://localhost:3000/?project=${encodeURIComponent(selectedProject.name)}`}>Open workflow</a>
+                    <button className="link-button" type="button" onClick={() => openWorkflow(3000, selectedProject)}>Open workflow</button>
                   </div>
                 </article>
                 <article className="card workflow-card">
                   <h3>RFI / variation</h3>
                   <p className="muted">Draft a source-backed question or noncommittal variation response.</p>
                   <div className="workflow-actions">
-                    <a className="link-button" href={`http://localhost:3001/?project=${encodeURIComponent(selectedProject.name)}`}>Open workflow</a>
+                    <button className="link-button" type="button" onClick={() => openWorkflow(3001, selectedProject)}>Open workflow</button>
                   </div>
                 </article>
                 <article className="card workflow-card">
                   <h3>Civil checklist</h3>
                   <p className="muted">Record item notes, evidence references, statuses, and follow-up.</p>
                   <div className="workflow-actions">
-                    <a className="link-button" href={`http://localhost:3002/?project=${encodeURIComponent(selectedProject.name)}`}>Open workflow</a>
+                    <button className="link-button" type="button" onClick={() => openWorkflow(3002, selectedProject)}>Open workflow</button>
                   </div>
                 </article>
               </div>
