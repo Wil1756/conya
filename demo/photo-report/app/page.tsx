@@ -137,9 +137,11 @@ export default function Home() {
   const [error, setError] = useState("");
   const [mode, setMode] = useState<ReportMode | null>(null);
   const [report, setReport] = useState<DailyReport | null>(null);
+  const [projectName, setProjectName] = useState("");
 
   useEffect(() => {
     const activeUrls = photoUrls.current;
+    setProjectName(new URLSearchParams(window.location.search).get("project") ?? "");
     setDate(localDate());
     fetch("/api/generate")
       .then(async (response) => {
@@ -265,6 +267,12 @@ export default function Home() {
         <span className="phase-label">FIELD NOTE / PHASE 01</span>
         <span className="draft-chip"><span className="status-dot" /> Private demo</span>
       </header>
+
+      {projectName && (
+        <div role="status" style={{ background: "#edf7f2", borderBottom: "1px solid #b9d9c9", color: "#15533d", padding: "9px 24px", fontWeight: 700 }}>
+          Project context: {projectName}
+        </div>
+      )}
 
       <section className="intro">
         <div className="eyebrow"><span className="eyebrow-line" /> SITE DOCUMENTATION</div>

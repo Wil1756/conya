@@ -49,4 +49,18 @@ See the deployment steps, caveats, and official links in [docs/free-stack.md](do
 - [Phase 2 case study: RFI and Variation Drafts](docs/case-studies/phase-2-rfi-drafts.md)
 - [Phase 3 case study: Civil Checklist](docs/case-studies/phase-3-checklist.md)
 
+## Phase 5 Project Hub
+
+The [Project Hub](demo/project-hub) is a browser-local civil project workspace with project metadata, recent records, open follow-up items, and JSON export/import backup. It links the existing Photo Report, RFI/Variation Drafter, and Civil Checklist demos and carries the selected project name into each workflow.
+
+Start it with:
+
+```sh
+cd demo/project-hub
+npm install
+npm run dev -- --port 3003
+```
+
+Open [http://localhost:3003](http://localhost:3003). Hub project and record metadata remains in browser local storage. It does not upload or synchronize records. Save a concise reviewed result from an existing demo into the Hub manually; source PDFs and original images remain in their separate demo sessions or approved local file storage.
+
 The existing GitHub Copilot issue automation is paused. It only triggers on issues a maintainer manually labels; this Phase 4 workflow does not enable or run it.
