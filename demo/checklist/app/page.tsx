@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import { mountThemeControls } from "../../../shared/theme-controls.mjs";
 
 type Status = "not-checked" | "suggested-complete" | "verified-complete" | "needs-action";
 type PhotoEvidence = { id: string; file: File; preview: string };
@@ -192,6 +193,7 @@ function downloadMarkdown(input: {
 }
 
 export default function Home() {
+  useEffect(() => mountThemeControls(), []);
   const [checklistId, setChecklistId] = useState<ChecklistId>("concrete-pour");
   const [checklists, setChecklists] = useState<Record<ChecklistId, ChecklistItem[]>>(() => ({
     "concrete-pour": makeItems(CHECKLISTS[0].items),
@@ -205,6 +207,8 @@ export default function Home() {
   const [newItem, setNewItem] = useState("");
   const [error, setError] = useState("");
   const [projectName, setProjectName] = useState("");
+  const [projectId, setProjectId] = useState("");
+  const [saveStatus, setSaveStatus] = useState("");
   const photoUrls = useRef(new Set<string>());
   const currentItems = checklists[checklistId];
   const checklistName = useMemo(
@@ -222,9 +226,21 @@ export default function Home() {
 
   useEffect(() => {
     const activePhotoUrls = photoUrls.current;
-    setProjectName(new URLSearchParams(window.location.search).get("project") ?? "");
+    const params = new URLSearchParams(window.location.search);
+    setProjectName(params.get("project") ?? "");
+    setProjectId(params.get("projectId") ?? "");
     setDate(localDate());
-    return () => activePhotoUrls.forEach((url) => URL.revokeObjectURL(url));
+    function receiveHubAck(event: MessageEvent) {
+      if (event.origin !== "http://localhost:3003") return;
+      if (event.data?.channel !== "conya-project-hub" || event.data?.version !== 1) return;
+      if (event.data.type === "project-record-saved") setSaveStatus("Saved to Project Hub.");
+      if (event.data.type === "project-record-save-rejected") setSaveStatus(event.data.error || "The Project Hub rejected the save.");
+    }
+    window.addEventListener("message", receiveHubAck);
+    return () => {
+      activePhotoUrls.forEach((url) => URL.revokeObjectURL(url));
+      window.removeEventListener("message", receiveHubAck);
+    };
   }, []);
 
   function updateItem(itemId: string, update: (item: ChecklistItem) => ChecklistItem) {
@@ -329,29 +345,65 @@ export default function Home() {
     event.target.value = "";
   }
 
+  function saveToProjectHub() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("hubOrigin") !== "http://localhost:3003" || !projectId || !window.opener) {
+      setSaveStatus("Open this workflow from the Project Hub to enable direct saving.");
+      return;
+    }
+    const openItems = currentItems
+      .filter((item) => item.status !== "verified-complete")
+      .map((item) => `${STATUS_LABELS[item.status]}: ${item.title}${item.notes.trim() ? ` — ${item.notes.trim()}` : ""}`);
+    const summary = [
+      `Date: ${date || "Not provided"}`,
+      `Site / location: ${site.trim() || "Not provided"}`,
+      `Checklist: ${checklistName}`,
+      `Status count: ${counts.verified} verified, ${counts.suggested} suggested complete, ${counts.action} needs action, ${counts.unchecked} not checked`,
+      `Items for review or action:\n${openItems.length ? openItems.join("\n") : "All items are marked verified complete by the user."}`,
+    ].join("\n\n");
+    window.opener.postMessage({
+      channel: "conya-project-hub",
+      version: 1,
+      type: "project-record-save",
+      projectId,
+      record: {
+        type: "checklist",
+        title: `${checklistName} checklist — ${date || "draft"}`,
+        summary,
+        open: openItems.length > 0,
+      },
+    }, "http://localhost:3003");
+    setSaveStatus("Save request sent to the Project Hub.");
+  }
+
   return (
     <main className="shell">
       <header className="topbar">
-        <a className="brand" href="#" aria-label="Conya home">conya<b>.</b></a>
-        <span className="private">Phase 3 · Local checklist demo</span>
+        <a className="brand" href="http://localhost:3003" aria-label="Open Conya Project Hub">conya<b>.</b></a>
+        <span className="tool-label">Site inspection checklist</span>
+        <div className="topbar-actions">
+          <div className="theme-controls-slot" />
+          <a className="hub-link" href="http://localhost:3003">Project Hub</a>
+        </div>
       </header>
 
       {projectName && (
-        <div role="status" style={{ background: "#edf7f2", borderBottom: "1px solid #b9d9c9", color: "#15533d", padding: "9px 24px", fontWeight: 700 }}>
+        <div className="project-context" role="status">
           Project context: {projectName}
         </div>
       )}
 
       <section className="hero">
-        <div className="eyebrow">SITE RECORDS / PHASE 03</div>
-        <h1>Make the next check<br /><em>clear and traceable.</em></h1>
-        <p>Use a practical civil checklist, attach local photo evidence and notes to each item, and prepare a reviewable status summary. Note suggestions are transparent rules—not image analysis or a compliance decision.</p>
+        <div className="eyebrow">PROJECT CHECKS &amp; FOLLOW-UP</div>
+        <h1>Walk the site.<br /><em>Record what needs action.</em></h1>
+        <p>Use this editable checklist to note what you checked, what needs attention, and who should follow up. It helps organise observations; it does not certify compliance or replace the approved inspection plan.</p>
+        <p className="workflow-help">For a project-linked checklist, select a project in Project Hub and open this tool there. Then mark each item and add a plain-language note. Conya prepares work records only; a qualified project professional must review them before they are relied on.</p>
       </section>
 
       <div className="workspace">
         <section className="panel" aria-labelledby="checklist-heading">
           <div className="panel-heading">
-            <h2 id="checklist-heading"><span className="step">01</span>Checklist &amp; evidence</h2>
+            <h2 id="checklist-heading"><span className="step">01</span>Checklist and evidence</h2>
           </div>
           <label className="field">
             <span>Checklist type</span>
@@ -398,7 +450,7 @@ export default function Home() {
                   <h3>{item.title}</h3>
                 </div>
                 <label className="field">
-                  <span>Evidence notes</span>
+                  <span>What did you observe or check?</span>
                   <textarea rows={2} value={item.notes} onChange={(event) => updateNote(item.id, event.target.value)} placeholder="Record what was observed, measured, or checked. Keep conclusions explicit." />
                 </label>
                 <div className="status-row">
@@ -413,7 +465,7 @@ export default function Home() {
                 <p className="status-detail">{statusDetail(item)}</p>
                 {item.feedback && <p className="feedback" role="status">{item.feedback}</p>}
                 <div className="evidence-heading">
-                  <span className="label">Photo evidence</span>
+                  <span className="label">Photos to support this item</span>
                   <label className="photo-picker">
                     Add photos
                     <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => onPhotosSelected(item.id, event)} />
@@ -479,13 +531,19 @@ export default function Home() {
           >
             Export Markdown summary
           </button>
+          {projectId && (
+            <button type="button" className="button full" onClick={saveToProjectHub}>
+              Save checklist record to Project Hub
+            </button>
+          )}
+          {saveStatus && <p className="export-note" role="status">{saveStatus}</p>}
           <p className="export-note">The export contains item notes and photo filenames, not the image files. This is a working record draft, not proof of regulatory or legal compliance.</p>
         </aside>
       </div>
 
       <footer className="footer">
-        <span>CONYA · CIVIL SITE RECORDS</span>
-        <span>Local browser demo · No account, API key, or external service</span>
+        <span>CONYA · LOCAL PROJECT WORKFLOW</span>
+        <span>DRAFT WORK RECORD · QUALIFIED HUMAN REVIEW REQUIRED</span>
       </footer>
     </main>
   );
