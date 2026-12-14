@@ -57,7 +57,13 @@ The [Project Hub](demo/project-hub) is a browser-local civil project workspace w
 
 The Hub can also create a project-linked estimate draft from contractor-entered quantities, units, and rates. It calculates line amounts with decimal-safe rounding, defaults to UGX, and lets the user choose a currency. No prices, taxes, markup, overhead, or other charges are inferred or added; any additional amount must be entered as its own line. Scope, exclusions, and assumptions are user-written. Drafts can be edited, saved to the project timeline, downloaded as Markdown, or printed/saved to PDF. They are never automatically sent, approved, signed, or submitted. Verify quantities, rates, tax treatment, scope, and contractual terms with authorised staff; the draft is not accounting or legal advice.
 
-Estimate data remains in the same browser-local project store and is included in JSON backups. Existing Phase 5–7 data migrates in place without dropping projects, records, timeline items, or evidence metadata. As with all Hub data, browser storage is not an archival system; export and protect a backup in an approved local location.
+Estimate and cost data remain in the same browser-local project store and are included in JSON backups. Existing Phase 5–8 data migrates in place without dropping projects, records, estimates, timeline items, or evidence metadata. As with all Hub data, browser storage is not an archival system; export and protect a backup in an approved local location.
+
+### Phase 9 actual project costs
+
+The Hub records actual project costs entered by the user, including date, category, description, amount, currency, optional vendor/reference, and optional evidence. Entries can be corrected or archived; archived entries remain in project history but are excluded from active totals. Totals remain separate by currency. An estimate variance is shown only when a cost is explicitly linked to an unchanged estimate line and uses the same currency. Unlinked costs, changed scopes, removed estimate lines, and currency mismatches are labelled without a variance; no costs are allocated and no currency is converted.
+
+Costs and evidence links stay in the Hub's existing browser-local store and backup/migration path. No taxes/VAT, overhead, retention, markup, margin, exchange rate, market price, or profit are inferred. Cost summaries are estimates/records, not accounting advice or verified financial statements.
 
 Start it with:
 
@@ -67,7 +73,7 @@ npm install
 npm run dev -- --port 3003
 ```
 
-Open [http://localhost:3003](http://localhost:3003). Project and evidence metadata remain in browser local storage; file bytes use IndexedDB. Existing Phase 5 (`v1`) and Phase 6 (`v2`) data migrate in place to the current store while preserving projects, records, and timeline items. A backup includes the selected files as base64 data in JSON and restores them offline; backups are limited to 75 MB, and the evidence library is limited to 50 MB total, 10 MB per file, and 200 files. Only JPEG, PNG, WebP, PDF, and UTF-8 text files are accepted. Browser storage may be cleared, quota-limited, or unavailable, so keep an exported backup in an approved local location. The Hub does not upload, sync, authenticate, or interpret photos/files. It does not include OCR.
+Open [http://localhost:3003](http://localhost:3003). Project and evidence metadata remain in browser local storage; file bytes use IndexedDB. Existing Phase 5 (`v1`), Phase 6 (`v2`), Phase 7 (`v3`), and Phase 8 (`v4`) data migrate in place to the current store while preserving projects, records, estimates, timeline items, and evidence metadata. Phase 9 cost records use schema `v5`. A backup includes selected evidence files as base64 data in JSON and restores them offline; backups are limited to 75 MB, and the evidence library is limited to 50 MB total, 10 MB per file, and 200 files. Only JPEG, PNG, WebP, PDF, and UTF-8 text files are accepted. Browser storage may be cleared, quota-limited, or unavailable, so keep an exported backup in an approved local location. The Hub does not upload, sync, authenticate, or interpret photos/files. It does not include OCR.
 
 All four apps share a warm-neutral, Uganda-inspired color system and a light/dark toggle. The initial theme follows the device preference; choosing light or dark saves that choice in the browser. The in-app **Color guide** explains the accent and status meanings. These tools prepare drafts and work records for qualified human review; Conya does not provide or arrange construction services.
 

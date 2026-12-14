@@ -7,12 +7,13 @@ export function createProjectId() {
 
 export function createStore(initial = {}) {
   return {
-    version: 4,
+    version: 5,
     projects: Array.isArray(initial.projects) ? initial.projects : [],
     records: Array.isArray(initial.records) ? initial.records : [],
     activities: Array.isArray(initial.activities) ? initial.activities : [],
     evidence: Array.isArray(initial.evidence) ? initial.evidence : [],
     estimates: Array.isArray(initial.estimates) ? initial.estimates : [],
+    costs: Array.isArray(initial.costs) ? initial.costs : [],
   };
 }
 
@@ -23,7 +24,7 @@ export function migrateStore(value) {
   if (!Array.isArray(value.projects) || !Array.isArray(value.records)) {
     throw new Error("Invalid project Hub data.");
   }
-  if (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== 4) {
+  if (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== 4 && value.version !== 5) {
     throw new Error("Unsupported project Hub data version.");
   }
   if (value.version === 2 && !Array.isArray(value.activities)) {
@@ -35,16 +36,21 @@ export function migrateStore(value) {
   if (value.version === 4 && (!Array.isArray(value.activities) || !Array.isArray(value.evidence) || !Array.isArray(value.estimates))) {
     throw new Error("Invalid project Hub estimate data.");
   }
+  if (value.version === 5 && (!Array.isArray(value.activities) || !Array.isArray(value.evidence) || !Array.isArray(value.estimates) || !Array.isArray(value.costs))) {
+    throw new Error("Invalid project Hub cost data.");
+  }
   const store = {
-    version: 4,
+    version: 5,
     projects: value.projects,
     records: value.records,
     activities: value.version === 1 ? [] : value.activities,
     evidence: value.version >= 3 ? value.evidence : [],
-    estimates: value.version === 4 ? value.estimates : [],
+    estimates: value.version >= 4 ? value.estimates : [],
+    costs: value.version === 5 ? value.costs : [],
   };
   validateEvidenceLinks(store);
   validateStoredEstimates(store);
+  validateStoredCosts(store);
   return store;
 }
 
@@ -79,7 +85,10 @@ function validateEvidenceLinks(store) {
     if (!getProject(store, entry.projectId)) throw new Error("Evidence must belong to an existing project.");
     const recordId = typeof entry.recordId === "string" ? entry.recordId : "";
     const activityId = typeof entry.activityId === "string" ? entry.activityId : "";
-    if (recordId && activityId) throw new Error("Evidence can link to one record or follow-up, not both.");
+    const costId = typeof entry.costId === "string" ? entry.costId : "";
+    if ([recordId, activityId, costId].filter(Boolean).length > 1) {
+      throw new Error("Evidence can link to one record, follow-up, or cost entry.");
+    }
     if (recordId) {
       const record = store.records.find((item) => item.id === recordId);
       if (!record || record.projectId !== entry.projectId) throw new Error("Linked record must belong to the evidence project.");
@@ -87,6 +96,10 @@ function validateEvidenceLinks(store) {
     if (activityId) {
       const activity = store.activities.find((item) => item.id === activityId);
       if (!activity || activity.projectId !== entry.projectId) throw new Error("Linked follow-up must belong to the evidence project.");
+    }
+    if (costId) {
+      const cost = store.costs.find((item) => item.id === costId);
+      if (!cost || cost.projectId !== entry.projectId) throw new Error("Linked cost entry must belong to the evidence project.");
     }
   }
 }
@@ -111,7 +124,10 @@ export function addEvidence(store, input) {
   }
   const recordId = input.recordId?.trim() ?? "";
   const activityId = input.activityId?.trim() ?? "";
-  if (recordId && activityId) throw new Error("Choose one linked record or follow-up.");
+  const costId = input.costId?.trim() ?? "";
+  if ([recordId, activityId, costId].filter(Boolean).length > 1) {
+    throw new Error("Choose one linked record, follow-up, or cost entry.");
+  }
   if (recordId) {
     const record = store.records.find((item) => item.id === recordId);
     if (!record || record.projectId !== input.projectId) throw new Error("Linked record must belong to this project.");
@@ -120,11 +136,16 @@ export function addEvidence(store, input) {
     const activity = store.activities.find((item) => item.id === activityId);
     if (!activity || activity.projectId !== input.projectId) throw new Error("Linked follow-up must belong to this project.");
   }
+  if (costId) {
+    const cost = store.costs.find((item) => item.id === costId);
+    if (!cost || cost.projectId !== input.projectId) throw new Error("Linked cost entry must belong to this project.");
+  }
   const evidence = {
     id: input.id?.trim() || createProjectId(),
     projectId: input.projectId,
     recordId,
     activityId,
+    costId,
     fileName: input.fileName.trim(),
     mimeType,
     size: input.size,
@@ -144,7 +165,10 @@ export function updateEvidenceLink(store, evidenceId, input) {
   if (!current) throw new Error("Evidence file was not found.");
   const recordId = input.recordId?.trim() ?? "";
   const activityId = input.activityId?.trim() ?? "";
-  if (recordId && activityId) throw new Error("Choose one linked record or follow-up.");
+  const costId = input.costId?.trim() ?? "";
+  if ([recordId, activityId, costId].filter(Boolean).length > 1) {
+    throw new Error("Choose one linked record, follow-up, or cost entry.");
+  }
   if (recordId) {
     const record = store.records.find((item) => item.id === recordId);
     if (!record || record.projectId !== current.projectId) throw new Error("Linked record must belong to this project.");
@@ -153,8 +177,12 @@ export function updateEvidenceLink(store, evidenceId, input) {
     const activity = store.activities.find((item) => item.id === activityId);
     if (!activity || activity.projectId !== current.projectId) throw new Error("Linked follow-up must belong to this project.");
   }
+  if (costId) {
+    const cost = store.costs.find((item) => item.id === costId);
+    if (!cost || cost.projectId !== current.projectId) throw new Error("Linked cost entry must belong to this project.");
+  }
   const evidence = store.evidence.map((item) =>
-    item.id === evidenceId ? { ...item, recordId, activityId, updatedAt: new Date().toISOString() } : item,
+    item.id === evidenceId ? { ...item, recordId, activityId, costId, updatedAt: new Date().toISOString() } : item,
   );
   return { ...store, evidence };
 }
@@ -175,6 +203,10 @@ export function evidenceForRecord(store, recordId) {
 
 export function evidenceForActivity(store, activityId) {
   return store.evidence.filter((entry) => entry.activityId === activityId);
+}
+
+export function evidenceForCost(store, costId) {
+  return store.evidence.filter((entry) => entry.costId === costId);
 }
 
 export function evidenceByteCount(store, projectId) {
@@ -371,6 +403,273 @@ export function estimatesForProject(store, projectId) {
     .sort((a, b) => (b.updatedAt || b.createdAt || "").localeCompare(a.updatedAt || a.createdAt || ""));
 }
 
+export const COST_CATEGORIES = ["Materials", "Labour", "Equipment", "Transport", "Subcontractor", "Other"];
+const MAX_COST_MINOR_UNITS = BigInt(Number.MAX_SAFE_INTEGER);
+
+function costAmountMinor(amount, currency) {
+  const fractionDigits = currencyFractionDigits(currency);
+  const parsed = parseDecimal(amount, "Amount");
+  if (parsed.scale > fractionDigits) {
+    throw new Error(`Amount can have no more than ${fractionDigits} decimal places in ${currency}.`);
+  }
+  const minor = parsed.coefficient * (10n ** BigInt(fractionDigits - parsed.scale));
+  if (minor <= 0n) throw new Error("Amount must be greater than zero.");
+  if (minor > MAX_COST_MINOR_UNITS) throw new Error("Amount is too large to save safely.");
+  return minor;
+}
+
+function validCostDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+function validateCostDetails(store, input, existing = null) {
+  if (!input || typeof input !== "object") throw new Error("Cost entry details are missing.");
+  const date = typeof input.date === "string" ? input.date.trim() : "";
+  if (!validCostDate(date)) throw new Error("Enter a valid cost date.");
+  const category = typeof input.category === "string" ? input.category.trim() : "";
+  if (!COST_CATEGORIES.includes(category)) throw new Error("Choose a cost category.");
+  const description = typeof input.description === "string" ? input.description.trim() : "";
+  if (!description || description.length > 500) throw new Error("Description must be 1–500 characters.");
+  const currency = typeof input.currency === "string" ? input.currency.trim().toUpperCase() : "";
+  const amountMinor = costAmountMinor(input.amount, currency);
+  const vendor = typeof input.vendor === "string" ? input.vendor.trim() : "";
+  const reference = typeof input.reference === "string" ? input.reference.trim() : "";
+  if (vendor.length > 200 || reference.length > 200) throw new Error("Vendor and reference must each be 200 characters or fewer.");
+  const estimateId = typeof input.estimateId === "string" ? input.estimateId.trim() : "";
+  const estimateLineId = typeof input.estimateLineId === "string" ? input.estimateLineId.trim() : "";
+  let estimateLineDescription = "";
+  if (estimateLineId && !estimateId) throw new Error("Choose a saved estimate before linking an estimate line.");
+  if (estimateId) {
+    const estimate = store.estimates.find((item) => item.id === estimateId);
+    if (!estimate || estimate.projectId !== input.projectId) throw new Error("Linked estimate must belong to this project.");
+    if (estimateLineId) {
+      const line = estimate.items.find((item) => item.id === estimateLineId);
+      if (line) {
+        estimateLineDescription = line.description;
+      } else if (existing?.estimateId === estimateId && existing?.estimateLineId === estimateLineId) {
+        estimateLineDescription = existing.estimateLineDescription;
+      } else {
+        throw new Error("Choose an estimate line that is still available.");
+      }
+    }
+  }
+  return {
+    date,
+    category,
+    description,
+    amountMinor: amountMinor.toString(),
+    currency,
+    vendor,
+    reference,
+    estimateId,
+    estimateLineId,
+    estimateLineDescription,
+  };
+}
+
+function validateStoredCosts(store) {
+  if (!Array.isArray(store.costs)) throw new Error("Invalid project Hub cost data.");
+  const ids = new Set();
+  const totals = new Map();
+  for (const cost of store.costs) {
+    if (
+      !cost ||
+      typeof cost !== "object" ||
+      typeof cost.id !== "string" ||
+      !cost.id ||
+      ids.has(cost.id) ||
+      typeof cost.projectId !== "string" ||
+      typeof cost.createdAt !== "string" ||
+      typeof cost.updatedAt !== "string" ||
+      typeof cost.archived !== "boolean" ||
+      typeof cost.amountMinor !== "string" ||
+      !/^[1-9]\d*$/.test(cost.amountMinor) ||
+      BigInt(cost.amountMinor) > MAX_COST_MINOR_UNITS ||
+      typeof cost.estimateLineDescription !== "string" ||
+      cost.estimateLineDescription.length > 500
+    ) {
+      throw new Error("Invalid stored project cost entry.");
+    }
+    if (!getProject(store, cost.projectId)) throw new Error("Cost entry must belong to an existing project.");
+    currencyFractionDigits(cost.currency);
+    if (!validCostDate(cost.date)) throw new Error("Stored cost date is invalid.");
+    if (!COST_CATEGORIES.includes(cost.category)) throw new Error("Stored cost category is invalid.");
+    if (typeof cost.description !== "string" || !cost.description.trim() || cost.description.length > 500) {
+      throw new Error("Stored cost description is invalid.");
+    }
+    if (typeof cost.vendor !== "string" || cost.vendor.length > 200 || typeof cost.reference !== "string" || cost.reference.length > 200) {
+      throw new Error("Stored cost vendor or reference is invalid.");
+    }
+    if (cost.estimateLineId && !cost.estimateId) throw new Error("Stored estimate line has no estimate link.");
+    if (!cost.estimateLineId && cost.estimateLineDescription) throw new Error("Stored estimate scope has no estimate line link.");
+    if (cost.estimateId) {
+      const estimate = store.estimates.find((item) => item.id === cost.estimateId);
+      if (!estimate || estimate.projectId !== cost.projectId) throw new Error("Linked estimate must belong to the cost project.");
+      if (cost.estimateLineId && !cost.estimateLineDescription) {
+        throw new Error("Stored estimate line scope is missing.");
+      }
+    }
+    if (!cost.archived) {
+      const key = `${cost.projectId}\u0000${cost.currency}`;
+      const total = (totals.get(key) ?? 0n) + BigInt(cost.amountMinor);
+      if (total > MAX_COST_MINOR_UNITS) throw new Error("Active cost total is too large to calculate safely.");
+      totals.set(key, total);
+    }
+    ids.add(cost.id);
+  }
+}
+
+function validateActiveCostTotal(store, candidate, excludedId = "") {
+  if (candidate.archived) return;
+  const total = store.costs
+    .filter((item) => item.id !== excludedId && item.projectId === candidate.projectId && item.currency === candidate.currency && !item.archived)
+    .reduce((sum, item) => sum + BigInt(item.amountMinor), BigInt(candidate.amountMinor));
+  if (total > MAX_COST_MINOR_UNITS) throw new Error("Active cost total is too large to calculate safely.");
+}
+
+export function addCost(store, input) {
+  if (!input || typeof input !== "object") throw new Error("Cost entry details are missing.");
+  if (!getProject(store, input.projectId)) throw new Error("Project was not found.");
+  const details = validateCostDetails(store, input);
+  const id = typeof input.id === "string" && input.id.trim() ? input.id.trim() : createProjectId();
+  const cost = {
+    id,
+    projectId: input.projectId,
+    ...details,
+    archived: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  validateActiveCostTotal(store, cost);
+  if (store.costs.some((item) => item.id === cost.id)) throw new Error("Cost entry identifier already exists.");
+  return { store: { ...store, costs: [cost, ...store.costs] }, cost };
+}
+
+export function updateCost(store, costId, input) {
+  const current = store.costs.find((item) => item.id === costId);
+  if (!current) throw new Error("Cost entry was not found.");
+  const details = validateCostDetails(store, { ...input, projectId: current.projectId }, current);
+  const cost = { ...current, ...details, updatedAt: new Date().toISOString() };
+  validateActiveCostTotal(store, cost, costId);
+  return {
+    store: { ...store, costs: store.costs.map((item) => item.id === costId ? cost : item) },
+    cost,
+  };
+}
+
+export function archiveCost(store, costId, archived = true) {
+  const current = store.costs.find((item) => item.id === costId);
+  if (!current) throw new Error("Cost entry was not found.");
+  const cost = { ...current, archived: Boolean(archived), updatedAt: new Date().toISOString() };
+  validateActiveCostTotal(store, cost, costId);
+  return {
+    ...store,
+    costs: store.costs.map((item) => item.id === costId ? cost : item),
+  };
+}
+
+export function costsForProject(store, projectId) {
+  return store.costs
+    .filter((cost) => cost.projectId === projectId)
+    .sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || "").localeCompare(a.createdAt || ""));
+}
+
+export function costSummaryForProject(store, projectId) {
+  const totals = new Map();
+  for (const cost of costsForProject(store, projectId)) {
+    if (cost.archived) continue;
+    totals.set(cost.currency, (totals.get(cost.currency) ?? 0n) + BigInt(cost.amountMinor));
+  }
+  return [...totals.entries()]
+    .sort(([currencyA], [currencyB]) => currencyA.localeCompare(currencyB))
+    .map(([currency, totalMinor]) => ({ currency, totalMinor }));
+}
+
+export function compareCostsToEstimates(store, projectId) {
+  const comparisons = [];
+  const activeCosts = costsForProject(store, projectId).filter((cost) => !cost.archived && cost.estimateId && cost.estimateLineId);
+  for (const estimate of estimatesForProject(store, projectId)) {
+    for (const line of estimate.items) {
+      const linked = activeCosts.filter((cost) => cost.estimateId === estimate.id && cost.estimateLineId === line.id);
+      if (!linked.length) {
+        comparisons.push({
+          estimateId: estimate.id,
+          estimateTitle: estimate.title,
+          estimateLineId: line.id,
+          description: line.description,
+          estimateCurrency: estimate.currency,
+          estimateMinor: BigInt(line.amountMinor),
+          actualCurrency: "",
+          actualMinor: null,
+          varianceMinor: null,
+          status: "no-actual",
+        });
+        continue;
+      }
+      const matchingScope = linked.filter((cost) => cost.estimateLineDescription === line.description);
+      const changedScope = linked.filter((cost) => cost.estimateLineDescription !== line.description);
+      const byCurrency = new Map();
+      for (const cost of matchingScope) {
+        byCurrency.set(cost.currency, [...(byCurrency.get(cost.currency) ?? []), cost]);
+      }
+      for (const [currency, costs] of byCurrency) {
+        const actualMinor = costs.reduce((total, cost) => total + BigInt(cost.amountMinor), 0n);
+        const sameCurrency = currency === estimate.currency;
+        comparisons.push({
+          estimateId: estimate.id,
+          estimateTitle: estimate.title,
+          estimateLineId: line.id,
+          description: line.description,
+          estimateCurrency: estimate.currency,
+          estimateMinor: BigInt(line.amountMinor),
+          actualCurrency: currency,
+          actualMinor,
+          varianceMinor: sameCurrency ? actualMinor - BigInt(line.amountMinor) : null,
+          status: sameCurrency ? "compared" : "currency-mismatch",
+        });
+      }
+      if (changedScope.length) {
+        const changedCurrencies = [...new Set(changedScope.map((cost) => cost.currency))];
+        for (const currency of changedCurrencies) {
+          comparisons.push({
+            estimateId: estimate.id,
+            estimateTitle: estimate.title,
+            estimateLineId: line.id,
+            description: line.description,
+            estimateCurrency: estimate.currency,
+            estimateMinor: BigInt(line.amountMinor),
+            actualCurrency: currency,
+            actualMinor: changedScope
+              .filter((cost) => cost.currency === currency)
+              .reduce((total, cost) => total + BigInt(cost.amountMinor), 0n),
+            varianceMinor: null,
+            status: "scope-changed",
+          });
+        }
+      }
+    }
+  }
+  for (const cost of activeCosts) {
+    const estimate = store.estimates.find((item) => item.id === cost.estimateId);
+    if (estimate && estimate.items.some((line) => line.id === cost.estimateLineId)) continue;
+    comparisons.push({
+      estimateId: estimate?.id ?? cost.estimateId,
+      estimateTitle: estimate?.title ?? "Saved estimate",
+      estimateLineId: cost.estimateLineId,
+      description: cost.estimateLineDescription || cost.description,
+      estimateCurrency: estimate?.currency ?? "",
+      estimateMinor: null,
+      actualCurrency: cost.currency,
+      actualMinor: BigInt(cost.amountMinor),
+      varianceMinor: null,
+      status: "estimate-line-missing",
+    });
+  }
+  return comparisons;
+}
+
 export function addProject(store, input) {
   const project = {
     id: createProjectId(),
@@ -501,6 +800,12 @@ export function timelineForProject(store, projectId) {
       id: estimate.id,
       date: estimate.updatedAt || estimate.createdAt || "",
       estimate,
+    })),
+    ...costsForProject(store, projectId).map((cost) => ({
+      kind: "cost",
+      id: cost.id,
+      date: cost.date || cost.createdAt || "",
+      cost,
     })),
   ];
   return entries.sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));

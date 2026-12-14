@@ -3,18 +3,25 @@
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { mountThemeControls } from "../../../shared/theme-controls.mjs";
 import {
+  COST_CATEGORIES,
   addProject,
   addActivity,
+  addCost,
   addEstimate,
   addRecord,
+  archiveCost,
   activitiesForProject,
   calculateEstimate,
+  compareCostsToEstimates,
+  costSummaryForProject,
+  costsForProject,
   addEvidence,
   createProjectId,
   createStore,
   estimatesForProject,
   evidenceByteCount,
   evidenceForActivity,
+  evidenceForCost,
   evidenceForProject,
   evidenceForRecord,
   formatEstimateCurrency,
@@ -26,6 +33,7 @@ import {
   saveMessageToStore,
   timelineForProject,
   updateActivity,
+  updateCost,
   updateEstimate,
   updateEvidenceLink,
   updateRecord,
@@ -86,6 +94,7 @@ type HubEvidence = {
   projectId: string;
   recordId: string;
   activityId: string;
+  costId: string;
   fileName: string;
   mimeType: string;
   size: number;
@@ -117,6 +126,24 @@ type HubEstimate = {
   updatedAt: string;
 };
 
+type HubCost = {
+  id: string;
+  projectId: string;
+  date: string;
+  category: string;
+  description: string;
+  amountMinor: string;
+  currency: string;
+  vendor: string;
+  reference: string;
+  estimateId: string;
+  estimateLineId: string;
+  estimateLineDescription: string;
+  archived: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
 type Store = {
   version: number;
   projects: Project[];
@@ -124,11 +151,13 @@ type Store = {
   activities: HubActivity[];
   evidence: HubEvidence[];
   estimates: HubEstimate[];
+  costs: HubCost[];
 };
 type TimelineEntry =
   | { kind: "record"; id: string; date: string; record: HubRecord }
   | { kind: "activity"; id: string; date: string; activity: HubActivity }
-  | { kind: "estimate"; id: string; date: string; estimate: HubEstimate };
+  | { kind: "estimate"; id: string; date: string; estimate: HubEstimate }
+  | { kind: "cost"; id: string; date: string; cost: HubCost };
 type TimelineFilter = "all" | "open" | "overdue" | "complete";
 
 const STORAGE_KEY = "conya-project-hub-v1";
@@ -158,6 +187,19 @@ function formatDueDate(value?: string) {
   const [year, month, day] = value.split("-").map(Number);
   if (!year || !month || !day) return value;
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(year, month - 1, day));
+}
+
+function localDateValue() {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function minorUnitsInput(value: string, currency: string) {
+  const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
+  if (typeof digits !== "number") throw new Error("Currency precision is unavailable.");
+  const amount = BigInt(value).toString().padStart(digits + 1, "0");
+  if (!digits) return amount;
+  return `${amount.slice(0, -digits)}.${amount.slice(-digits)}`.replace(/\.?0+$/, "");
 }
 
 export default function Home() {
@@ -201,6 +243,16 @@ export default function Home() {
   const [editingEstimateId, setEditingEstimateId] = useState("");
   const [estimateReview, setEstimateReview] = useState(false);
   const [printingEstimate, setPrintingEstimate] = useState<HubEstimate | null>(null);
+  const [showCostForm, setShowCostForm] = useState(false);
+  const [editingCostId, setEditingCostId] = useState("");
+  const [costDate, setCostDate] = useState("");
+  const [costCategory, setCostCategory] = useState("Materials");
+  const [costDescription, setCostDescription] = useState("");
+  const [costAmount, setCostAmount] = useState("");
+  const [costCurrency, setCostCurrency] = useState("UGX");
+  const [costVendor, setCostVendor] = useState("");
+  const [costReference, setCostReference] = useState("");
+  const [costEstimateLink, setCostEstimateLink] = useState("");
   const latestStore = useRef(store);
   latestStore.current = store;
   const activeObjectUrls = useRef(new Set<string>());
@@ -343,6 +395,19 @@ export default function Home() {
     [store, selectedProject],
   );
 
+  const projectCosts = useMemo(
+    () => selectedProject ? costsForProject(store, selectedProject.id) as HubCost[] : [],
+    [store, selectedProject],
+  );
+  const projectCostSummary = useMemo(
+    () => selectedProject ? costSummaryForProject(store, selectedProject.id) : [],
+    [store, selectedProject],
+  );
+  const estimateCostComparisons = useMemo(
+    () => selectedProject ? compareCostsToEstimates(store, selectedProject.id) : [],
+    [store, selectedProject],
+  );
+
   const projectEvidence = useMemo(
     () => selectedProject ? evidenceForProject(store, selectedProject.id) as HubEvidence[] : [],
     [store, selectedProject],
@@ -360,9 +425,10 @@ export default function Home() {
   const visibleTimeline = projectTimeline.filter((entry) => {
     if (timelineFilter === "all") return true;
     if (timelineFilter === "overdue") return entry.kind === "activity" && isActivityOverdue(entry.activity);
+    if (entry.kind === "cost" || entry.kind === "estimate") return false;
     if (entry.kind === "record") return timelineFilter === "open" ? entry.record.open : !entry.record.open;
     if (entry.kind === "activity") return timelineFilter === "open" ? entry.activity.status === "open" : entry.activity.status === "complete";
-    return timelineFilter === "open";
+    return false;
   });
 
   const estimatePreview = useMemo(() => {
@@ -595,6 +661,98 @@ export default function Home() {
     }
   }
 
+  function resetCostForm() {
+    setShowCostForm(false);
+    setEditingCostId("");
+    setCostDate("");
+    setCostCategory("Materials");
+    setCostDescription("");
+    setCostAmount("");
+    setCostCurrency("UGX");
+    setCostVendor("");
+    setCostReference("");
+    setCostEstimateLink("");
+  }
+
+  function startCostEntry() {
+    setEditingCostId("");
+    setCostDate(localDateValue());
+    setCostCategory("Materials");
+    setCostDescription("");
+    setCostAmount("");
+    setCostCurrency("UGX");
+    setCostVendor("");
+    setCostReference("");
+    setCostEstimateLink("");
+    setShowCostForm(true);
+    setError("");
+    setNotice("");
+  }
+
+  function editCostEntry(cost: HubCost) {
+    setEditingCostId(cost.id);
+    setCostDate(cost.date);
+    setCostCategory(cost.category);
+    setCostDescription(cost.description);
+    setCostAmount(minorUnitsInput(cost.amountMinor, cost.currency));
+    setCostCurrency(cost.currency);
+    setCostVendor(cost.vendor);
+    setCostReference(cost.reference);
+    setCostEstimateLink(cost.estimateId ? `${cost.estimateId}|${cost.estimateLineId}` : "");
+    setShowCostForm(true);
+    setError("");
+    setNotice("");
+  }
+
+  function saveCostEntry(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    if (!selectedProject) {
+      setError("Select or create a project first.");
+      return;
+    }
+    const [estimateId = "", estimateLineId = ""] = costEstimateLink.split("|", 2);
+    try {
+      const input = {
+        projectId: selectedProject.id,
+        date: costDate,
+        category: costCategory,
+        description: costDescription,
+        amount: costAmount,
+        currency: costCurrency,
+        vendor: costVendor,
+        reference: costReference,
+        estimateId,
+        estimateLineId,
+      };
+      if (editingCostId) {
+        const result = updateCost(store, editingCostId, input);
+        setStore(result.store as Store);
+        setNotice("Actual cost record corrected in project history.");
+      } else {
+        const result = addCost(store, input);
+        setStore(result.store as Store);
+        setNotice("Actual cost recorded in project history.");
+      }
+      resetCostForm();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Cost entry could not be saved.");
+    }
+  }
+
+  function changeCostArchive(cost: HubCost) {
+    try {
+      setStore(archiveCost(store, cost.id, !cost.archived) as Store);
+      setNotice(cost.archived
+        ? "Actual cost restored to the active project summary."
+        : "Actual cost archived and excluded from active summaries.");
+      setError("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Cost entry could not be updated.");
+    }
+  }
+
   function exportEstimate(estimate: HubEstimate) {
     const markdown = [
       `# Estimate draft: ${estimate.title}`,
@@ -696,6 +854,7 @@ export default function Home() {
           projectId: selectedProject.id,
           recordId: targetType === "record" ? targetId : "",
           activityId: targetType === "activity" ? targetId : "",
+          costId: targetType === "cost" ? targetId : "",
           ...metadata,
         });
         checkedStore = result.store as Store;
@@ -712,6 +871,7 @@ export default function Home() {
           projectId: item.evidence.projectId,
           recordId: item.evidence.recordId,
           activityId: item.evidence.activityId,
+          costId: item.evidence.costId,
           ...item.metadata,
         });
         nextStore = result.store as Store;
@@ -763,6 +923,7 @@ export default function Home() {
       const nextStore = updateEvidenceLink(store, entry.id, {
         recordId: targetType === "record" ? targetId : "",
         activityId: targetType === "activity" ? targetId : "",
+        costId: targetType === "cost" ? targetId : "",
       }) as Store;
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextStore));
       setStore(nextStore);
@@ -775,6 +936,7 @@ export default function Home() {
   function evidenceLinkValue(entry: HubEvidence) {
     if (entry.recordId) return `record:${entry.recordId}`;
     if (entry.activityId) return `activity:${entry.activityId}`;
+    if (entry.costId) return `cost:${entry.costId}`;
     return "";
   }
 
@@ -783,6 +945,8 @@ export default function Home() {
     if (record) return `Record: ${record.title}`;
     const activity = projectActivities.find((item) => item.id === entry.activityId);
     if (activity) return `Follow-up: ${activity.title}`;
+    const cost = projectCosts.find((item) => item.id === entry.costId);
+    if (cost) return `Cost: ${cost.description}`;
     return "Not linked";
   }
 
@@ -948,6 +1112,7 @@ export default function Home() {
                 onClick={() => {
                   setSelectedProjectId(project.id);
                   setEvidenceLinkTarget("");
+                  resetCostForm();
                 }}
                 aria-pressed={project.id === selectedProjectId}
               >
@@ -970,7 +1135,7 @@ export default function Home() {
                   </p>
                   <p className="muted">Keep project records, follow-ups, and selected source files together in this browser. Conya prepares work records only; it does not provide or arrange construction services. Have a qualified project professional review records before relying on them.</p>
                 </div>
-                <span className="badge">{projectRecords.length} records · {projectEstimates.length} estimates</span>
+                <span className="badge">{projectRecords.length} records · {projectEstimates.length} estimates · {projectCosts.length} actual costs</span>
               </div>
 
               {notice && <div className="notice" role="status">{notice}</div>}
@@ -1270,11 +1435,183 @@ export default function Home() {
                 )}
               </section>
 
+              <section className="card cost-section" id="project-costs">
+                <div className="timeline-heading">
+                  <div>
+                    <h2>Project costs</h2>
+                    <p className="muted">Record amounts actually paid or incurred. Each entry is separate from an estimate and can be corrected or archived.</p>
+                  </div>
+                  {!showCostForm && (
+                    <button className="button" type="button" disabled={!hydrated || evidenceBusy} onClick={startCostEntry}>Record actual cost</button>
+                  )}
+                </div>
+                <p className="notice estimate-warning" role="note">
+                  Totals include active records only and stay separate by currency. Estimate comparisons appear only for a cost explicitly linked to an unchanged estimate line in the same currency. No costs are allocated, converted, or calculated from other values. These are project records, not accounting advice or verified financial statements.
+                </p>
+
+                {projectCostSummary.length ? (
+                  <div className="cost-summary" aria-label="Active actual cost totals">
+                    {projectCostSummary.map(({ currency, totalMinor }: { currency: string; totalMinor: bigint }) => (
+                      <article className="card" key={currency}>
+                        <small className="muted">Recorded actuals · {currency}</small>
+                        <p><strong>{formatEstimateCurrency(totalMinor, currency)}</strong></p>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="empty">No active actual cost entries yet.</div>
+                )}
+
+                {showCostForm && (
+                  <form className="form cost-form" onSubmit={saveCostEntry}>
+                    <h3>{editingCostId ? "Correct actual cost record" : "Record an actual cost"}</h3>
+                    <p className="muted">Enter a real recorded amount. Nothing is added automatically. Use the receipt or site record to check the date, currency, and amount.</p>
+                    <div className="form-row">
+                      <label>
+                        Date
+                        <input required type="date" value={costDate} onChange={(event) => setCostDate(event.target.value)} />
+                      </label>
+                      <label>
+                        Category
+                        <select value={costCategory} onChange={(event) => setCostCategory(event.target.value)}>
+                          {COST_CATEGORIES.map((category: string) => <option key={category} value={category}>{category}</option>)}
+                        </select>
+                      </label>
+                    </div>
+                    <label>
+                      What was the cost for?
+                      <input required maxLength={500} value={costDescription} onChange={(event) => setCostDescription(event.target.value)} placeholder="e.g. Cement delivered for the foundation" />
+                    </label>
+                    <div className="form-row">
+                      <label>
+                        Amount actually recorded
+                        <input required inputMode="decimal" value={costAmount} onChange={(event) => setCostAmount(event.target.value)} placeholder="Enter the amount from your record" />
+                      </label>
+                      <label>
+                        Currency
+                        <select value={costCurrency} onChange={(event) => setCostCurrency(event.target.value)}>
+                          {ESTIMATE_CURRENCIES.map((currency) => <option key={currency} value={currency}>{currency}</option>)}
+                        </select>
+                      </label>
+                    </div>
+                    <div className="form-row">
+                      <label>
+                        Vendor / supplier (optional)
+                        <input maxLength={200} value={costVendor} onChange={(event) => setCostVendor(event.target.value)} placeholder="Name on receipt or record" />
+                      </label>
+                      <label>
+                        Receipt / reference (optional)
+                        <input maxLength={200} value={costReference} onChange={(event) => setCostReference(event.target.value)} placeholder="Receipt number or local reference" />
+                      </label>
+                    </div>
+                    <label>
+                      Link to an estimate (optional)
+                      <select value={costEstimateLink} onChange={(event) => setCostEstimateLink(event.target.value)}>
+                        <option value="">Not linked to an estimate</option>
+                        {projectEstimates.map((estimate) => (
+                          <optgroup key={estimate.id} label={`${estimate.title} · ${estimate.currency}`}>
+                            <option value={`${estimate.id}|`}>Estimate only — no line comparison</option>
+                            {estimate.items.map((line) => (
+                              <option key={line.id} value={`${estimate.id}|${line.id}`}>{line.description} · {line.unit}</option>
+                            ))}
+                          </optgroup>
+                        ))}
+                        {editingCostId && (() => {
+                          const oldCost = projectCosts.find((cost) => cost.id === editingCostId);
+                          const oldEstimate = projectEstimates.find((estimate) => estimate.id === oldCost?.estimateId);
+                          const oldLine = oldEstimate?.items.find((line) => line.id === oldCost?.estimateLineId);
+                          return oldCost?.estimateLineId && !oldLine ? (
+                            <option value={`${oldCost.estimateId}|${oldCost.estimateLineId}`}>
+                              Previously linked line no longer in estimate: {oldCost.estimateLineDescription}
+                            </option>
+                          ) : null;
+                        })()}
+                      </select>
+                    </label>
+                    <p className="muted">For a variance, select the exact estimate line this record belongs to. Other costs remain unmatched; Conya will not guess their allocation.</p>
+                    <div className="workflow-actions">
+                      <button className="button" type="submit" disabled={!hydrated || evidenceBusy}>{editingCostId ? "Save correction" : "Save actual cost"}</button>
+                      <button className="button secondary" type="button" disabled={evidenceBusy} onClick={resetCostForm}>Cancel</button>
+                    </div>
+                  </form>
+                )}
+
+                <div className="cost-comparisons">
+                  <h3>Estimate and actual comparison</h3>
+                  <p className="muted">Only explicitly linked estimate lines are compared. Unmatched, changed-scope, and different-currency records are listed without a variance.</p>
+                  {estimateCostComparisons.length ? (
+                    <div className="record-list">
+                      {estimateCostComparisons.map((comparison: {
+                        estimateId: string;
+                        estimateTitle: string;
+                        estimateLineId: string;
+                        description: string;
+                        estimateCurrency: string;
+                        estimateMinor: bigint | null;
+                        actualCurrency: string;
+                        actualMinor: bigint | null;
+                        varianceMinor: bigint | null;
+                        status: string;
+                      }, index: number) => (
+                        <article className="card cost-comparison" key={`${comparison.estimateId}-${comparison.estimateLineId}-${comparison.actualCurrency}-${index}`}>
+                          <strong>{comparison.description}</strong>
+                          <small className="muted">{comparison.estimateTitle}</small>
+                          {comparison.status === "no-actual" ? (
+                            <p>{formatEstimateCurrency(comparison.estimateMinor!, comparison.estimateCurrency)} estimated · No actual cost linked yet.</p>
+                          ) : comparison.status === "estimate-line-missing" ? (
+                            <p>{formatEstimateCurrency(comparison.actualMinor!, comparison.actualCurrency)} actual · Linked estimate line no longer exists; no variance shown.</p>
+                          ) : comparison.status === "scope-changed" ? (
+                            <p>{formatEstimateCurrency(comparison.actualMinor!, comparison.actualCurrency)} actual · Estimate line description changed since this cost was linked; no variance shown.</p>
+                          ) : comparison.status === "currency-mismatch" ? (
+                            <p>{formatEstimateCurrency(comparison.actualMinor!, comparison.actualCurrency)} actual · {formatEstimateCurrency(comparison.estimateMinor!, comparison.estimateCurrency)} estimated · Different currencies; no variance shown.</p>
+                          ) : (
+                            <>
+                              <p>{formatEstimateCurrency(comparison.actualMinor!, comparison.actualCurrency)} actual · {formatEstimateCurrency(comparison.estimateMinor!, comparison.estimateCurrency)} estimated</p>
+                              <p><strong>
+                                {comparison.varianceMinor === BigInt(0) ? "Matches estimate" : comparison.varianceMinor! < BigInt(0) ? "Below estimate" : "Above estimate"}: {formatEstimateCurrency(comparison.varianceMinor!, comparison.estimateCurrency)}
+                              </strong></p>
+                            </>
+                          )}
+                        </article>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="empty">Create a saved estimate to see line items here. Actual costs will not be compared unless you link them to an estimate line.</div>
+                  )}
+                </div>
+
+                <div className="record-list cost-list">
+                  {projectCosts.map((cost) => {
+                    const estimate = projectEstimates.find((item) => item.id === cost.estimateId);
+                    const line = estimate?.items.find((item) => item.id === cost.estimateLineId);
+                    return (
+                      <article className={`card cost-entry ${cost.archived ? "cost-archived" : ""}`} key={cost.id}>
+                        <div className="record-head">
+                          <strong>{cost.description}</strong>
+                          <span className={`badge ${cost.archived ? "" : "open"}`}>{cost.archived ? "Archived actual" : "Recorded actual"}</span>
+                        </div>
+                        <p><strong>{formatEstimateCurrency(BigInt(cost.amountMinor), cost.currency)}</strong></p>
+                        <small className="muted">{cost.date} · {cost.category}{cost.vendor ? ` · ${cost.vendor}` : ""}{cost.reference ? ` · Ref: ${cost.reference}` : ""}</small>
+                        <p className="muted">
+                          {line ? `Linked to estimate line: ${line.description}` : cost.estimateLineId ? `No current estimate line match: ${cost.estimateLineDescription}` : cost.estimateId ? `Linked to estimate only: ${estimate?.title ?? "Saved estimate"}; no line comparison.` : "Not linked to an estimate line; no variance shown."}
+                        </p>
+                        {renderEvidenceReferences(evidenceForCost(store, cost.id) as HubEvidence[])}
+                        <div className="workflow-actions">
+                          <button className="button secondary" type="button" disabled={evidenceBusy} onClick={() => editCostEntry(cost)}>Edit / correct</button>
+                          <button className="button secondary" type="button" disabled={evidenceBusy} onClick={() => changeCostArchive(cost)}>{cost.archived ? "Restore actual" : "Archive actual"}</button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                  {!projectCosts.length && <div className="empty">Cost records you add will appear here with their project history and evidence links.</div>}
+                </div>
+              </section>
+
               <section className="card" style={{ marginTop: 12 }}>
                 <div className="timeline-heading">
                   <div>
                     <h2>Project timeline</h2>
-                    <p className="muted">{projectActivities.length} milestones and follow-ups · {projectEstimates.length} estimate drafts · records and due dates are shown in date order</p>
+                    <p className="muted">{projectActivities.length} milestones and follow-ups · {projectEstimates.length} estimate drafts · {projectCosts.length} actual cost entries · records are shown in date order</p>
                   </div>
                   <label className="filter-label">
                     Show
@@ -1327,6 +1664,30 @@ export default function Home() {
                           </li>
                         );
                       }
+                      if (entry.kind === "cost") {
+                        const cost = entry.cost;
+                        const estimate = projectEstimates.find((item) => item.id === cost.estimateId);
+                        const line = estimate?.items.find((item) => item.id === cost.estimateLineId);
+                        return (
+                          <li className="timeline-item" key={`cost-${cost.id}`}>
+                            <span className="timeline-dot cost-dot" aria-hidden="true" />
+                            <article className="timeline-card">
+                              <div className="record-head">
+                                <strong>{cost.description}</strong>
+                                <span className={`badge ${cost.archived ? "" : "open"}`}>{cost.archived ? "Archived actual" : "Recorded actual"}</span>
+                              </div>
+                              <p className="muted">{cost.date} · {cost.category}{cost.vendor ? ` · ${cost.vendor}` : ""}{cost.reference ? ` · Ref: ${cost.reference}` : ""}</p>
+                              <p><strong>{formatEstimateCurrency(BigInt(cost.amountMinor), cost.currency)}</strong></p>
+                              <p className="source-link">{line ? `Linked to estimate line: ${line.description}` : cost.estimateLineId ? "Linked estimate line is no longer available; no variance shown." : cost.estimateId ? "Linked to estimate only; no line comparison." : "Not linked to an estimate line; no variance shown."}</p>
+                              {renderEvidenceReferences(evidenceForCost(store, cost.id) as HubEvidence[])}
+                              <div className="workflow-actions">
+                                <button className="button secondary" type="button" disabled={evidenceBusy} onClick={() => editCostEntry(cost)}>Edit / correct</button>
+                                <button className="button secondary" type="button" disabled={evidenceBusy} onClick={() => changeCostArchive(cost)}>{cost.archived ? "Restore actual" : "Archive actual"}</button>
+                              </div>
+                            </article>
+                          </li>
+                        );
+                      }
                       const activity = entry.activity;
                       const overdue = isActivityOverdue(activity);
                       const source = projectRecords.find((record) => record.id === activity.recordId);
@@ -1368,13 +1729,13 @@ export default function Home() {
               <section className="card" style={{ marginTop: 12 }}>
                 <h2>Project evidence</h2>
                 <p className="muted">
-                  Keep selected site photos and source files beside this project. Files are stored in this browser&apos;s IndexedDB, not uploaded or synced.
+                  Keep selected site photos, receipts, and source files beside this project. Files are stored in this browser&apos;s IndexedDB, not uploaded or synced.
                 </p>
                 <form className="form evidence-upload" onSubmit={(event) => event.preventDefault()}>
                   <label>
                     Link this evidence to (optional)
                     <select value={evidenceLinkTarget} onChange={(event) => setEvidenceLinkTarget(event.target.value)} disabled={evidenceBusy}>
-                      <option value="">No linked record or follow-up</option>
+                      <option value="">No linked record, follow-up, or cost</option>
                       {projectRecords.map((record) => (
                         <option key={`record-${record.id}`} value={`record:${record.id}`}>
                           {recordLabels[record.type]}: {record.title}
@@ -1383,6 +1744,11 @@ export default function Home() {
                       {projectActivities.map((activity) => (
                         <option key={`activity-${activity.id}`} value={`activity:${activity.id}`}>
                           {activity.kind === "milestone" ? "Milestone" : "Follow-up"}: {activity.title}
+                        </option>
+                      ))}
+                      {projectCosts.map((cost) => (
+                        <option key={`cost-${cost.id}`} value={`cost:${cost.id}`}>
+                          Actual cost: {cost.description}
                         </option>
                       ))}
                     </select>
@@ -1415,12 +1781,12 @@ export default function Home() {
                         <label className="evidence-link-picker">
                           Linked to
                           <select
-                            aria-label={`Link ${entry.fileName} to a project record or follow-up`}
+                            aria-label={`Link ${entry.fileName} to a project record, follow-up, or cost`}
                             value={evidenceLinkValue(entry)}
                             onChange={(event) => changeEvidenceLink(entry, event.target.value)}
                             disabled={evidenceBusy}
                           >
-                            <option value="">{evidenceLinkLabel(entry) === "Not linked" ? "Not linked" : "No linked record or follow-up"}</option>
+                            <option value="">{evidenceLinkLabel(entry) === "Not linked" ? "Not linked" : "No linked record, follow-up, or cost"}</option>
                             {projectRecords.map((record) => (
                               <option key={`evidence-record-${record.id}`} value={`record:${record.id}`}>
                                 Record: {record.title}
@@ -1429,6 +1795,11 @@ export default function Home() {
                             {projectActivities.map((activity) => (
                               <option key={`evidence-activity-${activity.id}`} value={`activity:${activity.id}`}>
                                 {activity.kind === "milestone" ? "Milestone" : "Follow-up"}: {activity.title}
+                              </option>
+                            ))}
+                            {projectCosts.map((cost) => (
+                              <option key={`evidence-cost-${cost.id}`} value={`cost:${cost.id}`}>
+                                Actual cost: {cost.description}
                               </option>
                             ))}
                           </select>
@@ -1475,7 +1846,7 @@ export default function Home() {
               <div className="intro">
                 <div>
                   <h1>Project Hub</h1>
-                  <p className="muted">Create a project to connect daily records, document drafts, and QA/checklist follow-up.</p>
+                  <p className="muted">Create a project to connect daily records, document drafts, QA/checklist follow-up, and actual costs.</p>
                 </div>
               </div>
               {notice && <div className="notice" role="status">{notice}</div>}
