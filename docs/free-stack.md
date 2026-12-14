@@ -6,9 +6,9 @@
 
 | Component | Free/local path | Data handling | Boundary |
 | --- | --- | --- | --- |
-| Photo Report | Run `npm run dev` in `demo/photo-report`; use local demo mode. | Rules run in the browser; notes/images are not uploaded or saved. | The optional AI route sends selected notes/images to one provider after explicit opt-in and a server-side free key: Gemini free tier, an OpenRouter `:free` vision model, or Ollama on your own machine. It is not part of the $0 no-network routine. Free-plan terms may allow submitted data to improve vendor products or be reviewed by humans. |
-| RFI and Variation Drafter | Run `npm run dev` in `demo/rfi-drafter`; local template mode needs no key. | PDF/text extraction and deterministic draft templates run in the browser; no file persistence. | Optional AI mode sends only the selected pages (max 5, 24,000 characters) to one free provider after consent: Gemini free tier, an OpenRouter `:free` text model, or Ollama on your own machine. Selectable-text PDFs only; review quoted excerpts in the original document. |
-| Civil Checklist | Run `npm run dev` in `demo/checklist`. | Checklist notes and photo previews remain in browser memory; no upload or persistence. | Exports reference image filenames, not image bytes. |
+| Photo Report | Run `npm run dev` at the repository root and open `/photo-report`; use local demo mode. | Rules run in the browser; notes/images are not uploaded or saved. | The optional AI route sends selected notes/images to one provider after explicit opt-in and a server-side free key: Gemini free tier, an OpenRouter `:free` vision model, or Ollama on your own machine. It is not part of the $0 no-network routine. Free-plan terms may allow submitted data to improve vendor products or be reviewed by humans. |
+| RFI and Variation Drafter | Run `npm run dev` at the repository root and open `/rfi-drafter`; local template mode needs no key. | PDF/text extraction and deterministic draft templates run in the browser; no file persistence. | Optional AI mode sends only the selected pages (max 5, 24,000 characters) to one free provider after consent: Gemini free tier, an OpenRouter `:free` text model, or Ollama on your own machine. Selectable-text PDFs only; review quoted excerpts in the original document. |
+| Civil Checklist | Run `npm run dev` at the repository root and open `/checklist`. | Checklist notes and photo previews remain in browser memory; no upload or persistence. | Exports reference image filenames, not image bytes. |
 | Weekly summary | Use the built-in Node.js script; no package installation or n8n required. | Reads only manually exported Markdown files on the local machine and writes a new Markdown report. | No browser-state access, AI, network, telemetry, database, or automatic issue-closure detection. Protect the input/output files as site records. |
 | Development agent | Freebuff's public pages currently advertise a free coding CLI and remote/cloud development features. | A remote session may process repository contents; the reviewed public pages do not establish a detailed data-retention/security policy for real site records. | Freebuff is a coding environment, not a verified Conya web host. Confirm current sign-in, terms, model availability, and any usage requirements; do not send confidential records or secrets. |
 | Hosted demo | Vercel currently advertises a $0 Hobby plan; GitHub Pages serves static sites. | A deployed demo and its visitor traffic are outside the local-only privacy boundary. GitHub says Pages visitor IPs are logged for security. | Limits/eligibility change; public demos must contain no real project records, and neither provider makes the apps production-ready. |
@@ -36,16 +36,26 @@ freebuff
 
 The public [free-service page](https://freebuff.com/free) currently says ads fund the service. That is a current product claim, not a permanent guarantee. Review what code is shared with any remote session and the current terms/privacy information before use. Do not give it `.env` files, API keys, private project documents, or real construction records. Review and test generated changes locally. Deploy only through a hosting path below.
 
-## Vercel (simplest hosted option for these Next.js demos)
+## Vercel (simplest hosted option for this Next.js app)
 
 Vercel's [pricing page](https://vercel.com/pricing) currently lists Hobby at $0/month, and its [Hobby-plan docs](https://vercel.com/docs/plans/hobby) document monthly usage limits and pauses after some limits are exceeded. The [limits page](https://vercel.com/docs/limits) lists further account caps. This does not make Vercel permanently free or suitable for every account/use; check the current terms, quotas, and intended use before connecting a repository. Usage-limit pauses can interrupt access, and paid plans/add-ons exist.
+
+The repository deploys as **one Vercel project from the repository root**. Vercel detects Next.js; no `vercel.json`, service split, or Root Directory override is needed. One app serves the workflow:
+
+| Path | App |
+| --- | --- |
+| `/` | [Project Hub](project-hub.md) |
+| `/photo-report` | [Photo Report](photo-report.md) |
+| `/rfi-drafter` | [RFI and Variation Drafter](rfi-drafter.md) |
+| `/checklist` | [Civil Checklist](checklist.md) |
 
 To try a public prototype:
 
 1. Run the app locally first and confirm the build works with `npm run build`.
-2. In Vercel, import the GitHub repository and create **one project per demo**.
-3. Set that project's **Root Directory** to `demo/photo-report`, `demo/rfi-drafter`, or `demo/checklist`. Keep the detected Next.js framework and build defaults; no environment variables are needed for the documented browser/local mode.
-4. Deploy the prototype, then inspect the public URL and current usage/terms.
+2. In Vercel, import the GitHub repository. Keep the repository root as the project root. No environment variables are needed for the documented browser/local mode.
+3. Deploy the project, then open each path above and check the public URL and current usage/terms.
+
+All tools share one origin. The Hub opens a tool with `window.open` and receives the reviewed record by `postMessage`. There is no cross-service URL configuration.
 
 For the strict $0 mode, do not set `GEMINI_API_KEY`. Without it, the optional Photo Report provider route is not configured; use local mode only. A deployment is externally hosted and should use fictional/demo data only. Do not treat it as a secure private site-record store or a production service.
 

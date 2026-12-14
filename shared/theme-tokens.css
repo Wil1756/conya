@@ -1,83 +1,83 @@
 :root {
   color-scheme: light;
-  --conya-ink: #211d18;
-  --conya-muted: #61594d;
-  --conya-line: #d9d0c0;
-  --conya-paper: #f5f0e5;
-  --conya-panel: #fffdf8;
-  --conya-soft: #f8f2e3;
-  --conya-accent: #f4c431;
-  --conya-on-accent: #211d18;
-  --conya-accent-border: #9a7410;
-  --conya-focus: #705400;
-  --conya-info: #554722;
-  --conya-info-bg: #fbf2da;
-  --conya-info-border: #d9c67f;
-  --conya-red: #b42318;
-  --conya-red-bg: #fff2f0;
-  --conya-red-border: #e9b9b3;
-  --conya-danger-fill: #b42318;
+  --conya-ink: #111111;
+  --conya-muted: #5c5c5c;
+  --conya-line: #d9d9d9;
+  --conya-paper: #ffffff;
+  --conya-panel: #ffffff;
+  --conya-soft: #f4f4f4;
+  --conya-accent: #fcdc04;
+  --conya-on-accent: #111111;
+  --conya-accent-border: #b38f00;
+  --conya-focus: #8a6d00;
+  --conya-info: #3a2f00;
+  --conya-info-bg: #fff8d6;
+  --conya-info-border: #e8d27a;
+  --conya-red: #c8102e;
+  --conya-red-bg: #fdecef;
+  --conya-red-border: #f2b8c2;
+  --conya-danger-fill: #c8102e;
   --conya-danger-text: #ffffff;
-  --conya-green: #1f684b;
-  --conya-green-bg: #e8f2ec;
-  --conya-green-border: #c1dec9;
-  --conya-amber: #705400;
-  --conya-amber-bg: #fbf2da;
+  --conya-green: #111111;
+  --conya-green-bg: #f4f4f4;
+  --conya-green-border: #d9d9d9;
+  --conya-amber: #8a6d00;
+  --conya-amber-bg: #fff8d6;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --conya-ink: #f6f0e3;
-  --conya-muted: #c3b9a7;
-  --conya-line: #514a3d;
-  --conya-paper: #211f1b;
-  --conya-panel: #2c2923;
-  --conya-soft: #393329;
-  --conya-accent: #f6d15a;
-  --conya-on-accent: #211d18;
-  --conya-accent-border: #957417;
-  --conya-focus: #ffe08a;
-  --conya-info: #f6e6b8;
-  --conya-info-bg: #4b3a16;
-  --conya-info-border: #80692a;
-  --conya-red: #ff9a91;
-  --conya-red-bg: #4b211e;
-  --conya-red-border: #8d3a33;
-  --conya-danger-fill: #b42318;
+  --conya-ink: #ffffff;
+  --conya-muted: #b3b3b3;
+  --conya-line: #333333;
+  --conya-paper: #0b0b0b;
+  --conya-panel: #161616;
+  --conya-soft: #222222;
+  --conya-accent: #fcdc04;
+  --conya-on-accent: #111111;
+  --conya-accent-border: #c9a400;
+  --conya-focus: #ffe45c;
+  --conya-info: #ffe9a3;
+  --conya-info-bg: #3a2f00;
+  --conya-info-border: #7a6400;
+  --conya-red: #ff6b7a;
+  --conya-red-bg: #3a0e14;
+  --conya-red-border: #7a1f2b;
+  --conya-danger-fill: #c8102e;
   --conya-danger-text: #ffffff;
-  --conya-green: #82d5a5;
-  --conya-green-bg: #173e2b;
-  --conya-green-border: #2d6d49;
-  --conya-amber: #ffe08a;
-  --conya-amber-bg: #4b3a16;
+  --conya-green: #ffffff;
+  --conya-green-bg: #242424;
+  --conya-green-border: #4a4a4a;
+  --conya-amber: #ffe45c;
+  --conya-amber-bg: #3a2f00;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --conya-ink: #f6f0e3;
-    --conya-muted: #c3b9a7;
-    --conya-line: #514a3d;
-    --conya-paper: #211f1b;
-    --conya-panel: #2c2923;
-    --conya-soft: #393329;
-    --conya-accent: #f6d15a;
-    --conya-on-accent: #211d18;
-    --conya-accent-border: #957417;
-    --conya-focus: #ffe08a;
-    --conya-info: #f6e6b8;
-    --conya-info-bg: #4b3a16;
-    --conya-info-border: #80692a;
-    --conya-red: #ff9a91;
-    --conya-red-bg: #4b211e;
-    --conya-red-border: #8d3a33;
-    --conya-danger-fill: #b42318;
+    --conya-ink: #ffffff;
+    --conya-muted: #b3b3b3;
+    --conya-line: #333333;
+    --conya-paper: #0b0b0b;
+    --conya-panel: #161616;
+    --conya-soft: #222222;
+    --conya-accent: #fcdc04;
+    --conya-on-accent: #111111;
+    --conya-accent-border: #c9a400;
+    --conya-focus: #ffe45c;
+    --conya-info: #ffe9a3;
+    --conya-info-bg: #3a2f00;
+    --conya-info-border: #7a6400;
+    --conya-red: #ff6b7a;
+    --conya-red-bg: #3a0e14;
+    --conya-red-border: #7a1f2b;
+    --conya-danger-fill: #c8102e;
     --conya-danger-text: #ffffff;
-    --conya-green: #82d5a5;
-    --conya-green-bg: #173e2b;
-    --conya-green-border: #2d6d49;
-    --conya-amber: #ffe08a;
-    --conya-amber-bg: #4b3a16;
+    --conya-green: #ffffff;
+    --conya-green-bg: #242424;
+    --conya-green-border: #4a4a4a;
+    --conya-amber: #ffe45c;
+    --conya-amber-bg: #3a2f00;
   }
 }
 
@@ -261,7 +261,7 @@
   gap: 7px;
   min-height: 38px;
   padding: 7px 10px;
-  border: 1px solid #8e7a43;
+  border: 1px solid #b38f00;
   border-radius: 5px;
   background: var(--conya-panel);
   color: var(--conya-ink);
@@ -285,7 +285,7 @@
   border-radius: 6px;
   background: var(--conya-panel);
   color: var(--conya-ink);
-  box-shadow: 0 8px 24px #211d1826;
+  box-shadow: 0 8px 24px #00000026;
   line-height: 1.55;
 }
 .theme-storage-note { color: var(--conya-red); font-size: 11px; }

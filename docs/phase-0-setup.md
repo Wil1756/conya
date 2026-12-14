@@ -22,21 +22,25 @@ The lesson from Handoff that shapes every demo: the output must look like a docu
 ## 2. Folder structure
 
 ```
-/demo
-  /photo-report    Next.js app: photos + notes -> daily report and defect list
-  /rfi-drafter     Next.js app: PDF or text -> RFI / variation draft
-  /checklist       Next.js app: checklist + evidence -> compliance summary
-  /project-hub     Next.js app: local project workspace, links the demos
+/app
+  /(hub)                  Project Hub at /
+  /(photo-report)         Photo Report at /photo-report
+  /(rfi-drafter)          RFI and Variation Drafter at /rfi-drafter
+  /(checklist)            Civil Checklist at /checklist
 /docs
-  /case-studies    one short case study per demo
-  free-stack.md    deployment paths and their limits
-  weekly-report.md the weekly routine
-  phase-0-setup.md this file
-/shared            framework-neutral helpers (project store + tests)
-/scripts           weekly-summary.mjs (local Markdown merge)
+  /case-studies           one short case study per tool
+  free-stack.md           deployment paths and their limits
+  weekly-report.md        the weekly routine
+  phase-0-setup.md        this file
+  project-hub.md          Hub guide
+  photo-report.md         Photo Report guide
+  rfi-drafter.md          RFI guide
+  checklist.md            Checklist guide
+/shared                   framework-neutral helpers (project store + tests)
+/scripts                  weekly-summary.mjs (local Markdown merge)
 ```
 
-This structure already exists and each demo builds. Phase 0 adds no new folders. A monorepo tool (Turborepo, pnpm workspaces) is not used: each demo stays independent, so one broken app cannot block the others and each can deploy on its own.
+One Next.js app serves all four routes. A monorepo tool (Turborepo, pnpm workspaces) is not used: one app keeps the Handoff-style workflow together and deploys as one project.
 
 ## 3. Chosen stack and why
 
@@ -85,26 +89,26 @@ Free tiers are not private. Google states that free-tier content may be used to 
 
 ## 6. How to run
 
-Each demo is its own app. Use one at a time on port 3000.
+From the repository root:
 
 ```sh
-cd demo/photo-report && npm install && npm run dev
-cd demo/rfi-drafter  && npm install && npm run dev
-cd demo/checklist    && npm install && npm run dev
-cd demo/project-hub  && npm install && npm run dev -- --port 3003
+npm install
+npm run dev
 ```
 
-Check a demo before a deploy:
+Open `http://localhost:3000` for the Hub, or `/photo-report`, `/rfi-drafter`, and `/checklist` for the tools.
+
+Check the app before a deploy:
 
 ```sh
-cd demo/photo-report && npm run build
+npm run build
 ```
 
 ## 7. Freebuff, GitHub, and deployment
 
 - **Freebuff:** use it to edit the repo and to get a live preview. It is a coding environment, not a hosting product. Do not give it real site records or keys.
 - **GitHub:** connect the repo, work on a branch, open a PR, review the diff. PRs give you a record of each phase. Never name a branch after the account owner.
-- **Free URL, first choice:** Vercel Hobby, one project per demo, Root Directory set to `demo/photo-report` and so on. Free plan, usage limits.
+- **Free URL, first choice:** Vercel Hobby, one project from the repository root. Free plan, usage limits.
 - **Free URL, second choice:** run locally and show the Freebuff preview.
 - **GitHub Pages:** static files only. The Photo Report API route cannot run there. Do not use it for these apps.
 

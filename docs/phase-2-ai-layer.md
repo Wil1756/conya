@@ -1,6 +1,6 @@
 # Phase 2 — RFI and Variation Drafter AI layer: design for review
 
-Status: built in `demo/rfi-drafter`. See [As built](#as-built) for the small
+Status: built in `app/(rfi-drafter)/rfi-drafter`. See [As built](#as-built) for the small
 differences from this plan. This follows Phase 1 in
 [`phase-1-ai-layer.md`](phase-1-ai-layer.md) and reuses its free provider order:
 Gemini free tier, then OpenRouter `:free`, then local Ollama. Local mode stays the
@@ -8,7 +8,7 @@ default and the fallback.
 
 ## 1. What already exists
 
-`demo/rfi-drafter` is a browser-only app today:
+`app/(rfi-drafter)/rfi-drafter` is a browser-only app today:
 
 - PDF.js extracts page text in the browser. Limits: 15 MB, 30 pages, 80,000 characters.
 - Keyword matching suggests up to five pages. The user confirms the selection.
@@ -106,7 +106,7 @@ One function serves all three providers, as in Phase 1.
 The route is text only. No images, so the provider code is smaller than Phase 1.
 
 ```
-demo/rfi-drafter/app/api/draft/
+app/(rfi-drafter)/rfi-drafter/api/draft/
   route.ts            input checks, provider choice, normalize, error map
   schema.ts           types, LIMITS, buildPrompt, geminiResponseSchema,
                       normalizeDraft, parseDraftText, stripCodeFence
@@ -120,7 +120,7 @@ demo/rfi-drafter/app/api/draft/
 
 ### Copy the adapter, do not share a package
 
-Phase 1 lives in `demo/photo-report`. This one lives in `demo/rfi-drafter`. Each
+Phase 1 lives in `app/(photo-report)/photo-report`. This one lives in `app/(rfi-drafter)/rfi-drafter`. Each
 demo is its own Next.js app and its own deploy root, so a shared workspace package
 would add a build step and a path that breaks on a simple Vercel root-directory
 deploy. The adapter is about 200 lines. Copy it and keep one rule: the two copies
@@ -181,7 +181,7 @@ rejected key, a timeout, or unreadable model output. No retry in the route.
 
 ### Config
 
-`demo/rfi-drafter/.env.example`, same names as Phase 1:
+`.env.example` at the repository root, same names as Phase 1:
 
 ```sh
 AI_PROVIDER=

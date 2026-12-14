@@ -4,9 +4,9 @@ This routine turns manually exported Markdown into a weekly review packet withou
 
 ## During the week
 
-1. Use the [Photo Report](../demo/photo-report) for a daily record. Review facts, defect wording/severity, and photo filenames, then export its Markdown.
-2. Use the [Civil Checklist](../demo/checklist) for a defined check. Review every item/status, note open work, and export the Markdown summary. Keep original photo files separately if they are needed as evidence.
-3. When a project document needs clarification or a variation response, use the [RFI and Variation Drafter](../demo/rfi-drafter), verify its excerpts against the source, then export the draft. The current RFI/variation export has no date field; to assign it to a reporting week, add a `- **Date:** YYYY-MM-DD` line to your reviewed export. Otherwise the script lists it as undated and flags its issue/review status for confirmation.
+1. Use the [Photo Report](photo-report.md) for a daily record. Review facts, defect wording/severity, and photo filenames, then export its Markdown.
+2. Use the [Civil Checklist](checklist.md) for a defined check. Review every item/status, note open work, and export the Markdown summary. Keep original photo files separately if they are needed as evidence.
+3. When a project document needs clarification or a variation response, use the [RFI and Variation Drafter](rfi-drafter.md), verify its excerpts against the source, then export the draft. The current RFI/variation export has no date field; to assign it to a reporting week, add a `- **Date:** YYYY-MM-DD` line to your reviewed export. Otherwise the script lists it as undated and flags its issue/review status for confirmation.
 4. Copy only the Markdown exports you intend to include into a local `weekly-exports/` folder. This is a manual handoff: the demos do not save or synchronize their in-browser working state. Do not put originals, confidential records, or exports into a public repository.
 
 ## Generate the report

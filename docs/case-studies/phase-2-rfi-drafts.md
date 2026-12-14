@@ -22,12 +22,11 @@ Neither mode invents contract clauses or determines contractual entitlement, val
 ## Run instructions
 
 ```sh
-cd demo/rfi-drafter
 npm install
 npm run dev
 ```
 
-Visit [http://localhost:3000](http://localhost:3000). This demo is separate from the Phase 1 photo-report app; start it from its own directory.
+Visit [http://localhost:3000/rfi-drafter](http://localhost:3000/rfi-drafter). This tool and the Phase 1 photo report are routes in the same app.
 
 ## Demo results
 

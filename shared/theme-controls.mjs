@@ -83,7 +83,7 @@ export function mountThemeControls() {
     legend.append(makeElement(
       "p",
       "",
-      "Yellow marks the main action and keyboard focus. Red means critical, error, or remove. Green marks complete or verified. The theme follows your system until you choose one; that choice is saved for this app in this browser.",
+      "Yellow marks the main action and keyboard focus. Red means critical, error, or remove. Black marks complete or verified. The theme follows your system until you choose one; that choice is saved for this app in this browser.",
     ));
     controls.append(toggle, legend);
     slot.append(controls);

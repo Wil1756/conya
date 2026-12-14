@@ -22,12 +22,11 @@ An optional AI mode sits behind one small adapter. Three free providers are supp
 ## Run instructions
 
 ```sh
-cd demo/photo-report
 npm install
 npm run dev
 ```
 
-Visit [http://localhost:3000](http://localhost:3000). Provider keys, privacy caveats, free limits, and the report shape are documented in [`demo/photo-report/README.md`](../../demo/photo-report/README.md) and [`docs/phase-1-ai-layer.md`](../phase-1-ai-layer.md).
+Visit [http://localhost:3000/photo-report](http://localhost:3000/photo-report). Provider keys, privacy caveats, free limits, and the report shape are documented in [`docs/photo-report.md`](../photo-report.md) and [`docs/phase-1-ai-layer.md`](../phase-1-ai-layer.md).
 
 ## Demo results
 

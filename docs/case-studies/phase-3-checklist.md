@@ -19,12 +19,11 @@ The live summary counts verified, suggested, needs-action, and not-checked items
 ## Run instructions
 
 ```sh
-cd demo/checklist
 npm install
 npm run dev
 ```
 
-Visit [http://localhost:3000](http://localhost:3000). The demo runs without credentials or network-backed processing.
+Visit [http://localhost:3000/checklist](http://localhost:3000/checklist). The tool runs without credentials or network-backed processing.
 
 ## Results
 
