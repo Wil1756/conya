@@ -6,7 +6,7 @@
 
 | Component | Free/local path | Data handling | Boundary |
 | --- | --- | --- | --- |
-| Photo Report | Run `npm run dev` in `demo/photo-report`; use local demo mode. | Rules run in the browser; notes/images are not uploaded or saved. | The optional Gemini route sends selected notes/images to Google after explicit opt-in and server-side key configuration. It is not part of the $0 workflow. Unpaid terms may allow submitted data to improve Google products or be reviewed by humans. |
+| Photo Report | Run `npm run dev` in `demo/photo-report`; use local demo mode. | Rules run in the browser; notes/images are not uploaded or saved. | The optional AI route sends selected notes/images to one provider after explicit opt-in and a server-side free key: Gemini free tier, an OpenRouter `:free` vision model, or Ollama on your own machine. It is not part of the $0 no-network routine. Free-plan terms may allow submitted data to improve vendor products or be reviewed by humans. |
 | RFI and Variation Drafter | Run `npm run dev` in `demo/rfi-drafter`. | PDF/text extraction and deterministic draft templates run in the browser; no file persistence or AI request. | Selectable-text PDFs only; review quoted excerpts in the original document. |
 | Civil Checklist | Run `npm run dev` in `demo/checklist`. | Checklist notes and photo previews remain in browser memory; no upload or persistence. | Exports reference image filenames, not image bytes. |
 | Weekly summary | Use the built-in Node.js script; no package installation or n8n required. | Reads only manually exported Markdown files on the local machine and writes a new Markdown report. | No browser-state access, AI, network, telemetry, database, or automatic issue-closure detection. Protect the input/output files as site records. |
@@ -18,7 +18,7 @@
 For a no-charge routine with predictable data handling:
 
 1. Use only the local/browser workflows described above.
-2. Leave the optional Photo Report Gemini integration unconfigured; do not provide an API key or opt into remote generation.
+2. Leave the optional Photo Report AI provider unconfigured; do not provide a key or opt into remote generation.
 3. Generate weekly summaries locally from Markdown exports. Keep those exports and generated reports on an approved device and out of Git.
 4. Do not connect a paid API, enter billing details, or rely on promotional API credits. No external AI service is needed for Phase 4.
 
