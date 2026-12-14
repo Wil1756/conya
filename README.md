@@ -24,11 +24,23 @@ Open [http://localhost:3000](http://localhost:3000). Local demo mode works witho
 
 All generated reports are drafts for human review and can be exported as Markdown. The demo does not save submitted notes or images. See the [Phase 1 case study](docs/case-studies/phase-1-photo-report.md) for the workflow, implementation, and limitations.
 
+## Phase 2 demo: RFI and Variation Drafts
+
+The Phase 2 demo in [`demo/rfi-drafter`](demo/rfi-drafter) extracts selectable text from local PDFs or plain-text project instructions, then prepares an editable RFI or variation-response draft with quoted source excerpts and PDF page references. Drafts are template-based, not AI-generated, and export to Markdown.
+
+```sh
+cd demo/rfi-drafter
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). Documents are processed in the browser and are not uploaded or saved. The prototype accepts PDFs up to 15 MB and 30 pages, and text files up to 80,000 characters. Scanned/image-only PDFs are not OCR'd. Generated language does not interpret contract terms or determine entitlement; verify facts, clauses, approvals, and references with an authorised person before issue. See the [Phase 2 case study](docs/case-studies/phase-2-rfi-drafts.md) for approach and limitations.
+
 ## Phase boundary and stack
 
 Phase 0 established the documentation foundation. The Phase 1 demo uses Next.js, React, TypeScript, and Tailwind CSS. Prefer free/open-source tooling and free service tiers; do not introduce paid services, paid dependencies, API credentials, or provider SDK calls without a later explicit implementation decision. See [the free-stack notes](docs/free-stack.md); provider quotas and terms must be rechecked before use.
 
-The `demo/checklist` and `demo/rfi-drafter` folders remain future-phase placeholders. Keep demos independently understandable. Add shared code only when there is a concrete reuse case; avoid building a framework in advance.
+The Phase 2 demo uses Next.js, React, TypeScript, Tailwind CSS, and the open-source PDF.js library. Keep demos independently understandable. Add shared code only when there is a concrete reuse case; avoid building a framework in advance. The `demo/checklist` and weekly-routine workflow remain future-phase work.
 
 ## Using Freebuff Code
 
