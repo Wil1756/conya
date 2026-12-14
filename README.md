@@ -53,6 +53,12 @@ See the deployment steps, caveats, and official links in [docs/free-stack.md](do
 
 The [Project Hub](demo/project-hub) is a browser-local civil project workspace with project metadata, saved records, a chronological timeline, milestones, follow-up actions, and a project evidence library. Keep selected site photos and source PDFs or UTF-8 text files in the browser, link them to a saved report/RFI/variation/checklist or follow-up, and retrieve them later. The existing demos remain separate workflows; files are added to the Hub only when a user explicitly selects them.
 
+### Phase 8 estimate drafts
+
+The Hub can also create a project-linked estimate draft from contractor-entered quantities, units, and rates. It calculates line amounts with decimal-safe rounding, defaults to UGX, and lets the user choose a currency. No prices, taxes, markup, overhead, or other charges are inferred or added; any additional amount must be entered as its own line. Scope, exclusions, and assumptions are user-written. Drafts can be edited, saved to the project timeline, downloaded as Markdown, or printed/saved to PDF. They are never automatically sent, approved, signed, or submitted. Verify quantities, rates, tax treatment, scope, and contractual terms with authorised staff; the draft is not accounting or legal advice.
+
+Estimate data remains in the same browser-local project store and is included in JSON backups. Existing Phase 5–7 data migrates in place without dropping projects, records, timeline items, or evidence metadata. As with all Hub data, browser storage is not an archival system; export and protect a backup in an approved local location.
+
 Start it with:
 
 ```sh

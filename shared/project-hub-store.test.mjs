@@ -2,14 +2,18 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   addActivity,
+  addEstimate,
   addEvidence,
   addProject,
   addRecord,
+  calculateEstimate,
   createStore,
+  estimatesForProject,
   evidenceForActivity,
   evidenceForProject,
   evidenceForRecord,
   isActivityOverdue,
+  formatEstimateCurrency,
   migrateStore,
   openItemsForProject,
   recordsForProject,
@@ -17,6 +21,7 @@ import {
   timelineForProject,
   updateEvidenceLink,
   updateActivity,
+  updateEstimate,
   updateRecord,
 } from "./project-hub-store.mjs";
 
@@ -124,7 +129,7 @@ test("v1 browser data migrates without losing projects or records", () => {
     records: [{ id: "r1", projectId: "p1", title: "Legacy record" }],
   };
   const migrated = migrateStore(legacy);
-  assert.equal(migrated.version, 3);
+  assert.equal(migrated.version, 4);
   assert.deepEqual(migrated.projects, legacy.projects);
   assert.deepEqual(migrated.records, legacy.records);
   assert.deepEqual(migrated.activities, []);
@@ -134,7 +139,7 @@ test("v1 browser data migrates without losing projects or records", () => {
     version: 2,
     activities: [{ id: "a1", projectId: "p1", title: "Legacy action" }],
   });
-  assert.equal(phaseSix.version, 3);
+  assert.equal(phaseSix.version, 4);
   assert.deepEqual(phaseSix.activities, [{ id: "a1", projectId: "p1", title: "Legacy action" }]);
   assert.deepEqual(phaseSix.evidence, []);
   assert.throws(() => migrateStore({ ...legacy, version: 99 }), /Unsupported/);
@@ -270,4 +275,77 @@ test("overdue is date-based, ignores completed activities, and leaves undated ac
   assert.equal(isActivityOverdue(openAction, "2026-12-13"), false);
   assert.equal(isActivityOverdue({ ...openAction, status: "complete" }, "2026-12-14"), false);
   assert.equal(isActivityOverdue({ status: "open", dueDate: "" }, "2026-12-14"), false);
+});
+
+test("estimate calculations use decimal arithmetic and round to the selected currency minor unit", () => {
+  const usd = calculateEstimate({
+    title: "Concrete works",
+    currency: "USD",
+    items: [
+      { id: "a", description: "Concrete", quantity: "0.1", unit: "m3", unitRate: "0.1" },
+      { id: "b", description: "Formwork", quantity: "3", unit: "m2", unitRate: "12.345" },
+    ],
+  });
+  assert.deepEqual(usd.items.map((item) => item.amountMinor), [1n, 3704n]);
+  assert.equal(usd.totalMinor, 3705n);
+
+  const ugx = calculateEstimate({
+    title: "Small quantities",
+    currency: "UGX",
+    items: [{ id: "a", description: "Aggregate", quantity: "1.5", unit: "t", unitRate: "1" }],
+  });
+  assert.equal(ugx.items[0].amountMinor, 2n);
+  assert.equal(ugx.fractionDigits, 0);
+  assert.match(formatEstimateCurrency(ugx.totalMinor, "UGX"), /UGX|USh/);
+  assert.match(formatEstimateCurrency(3705n, "USD"), /37\.05/);
+});
+
+test("estimates validate user-entered values and reject unsafe or malformed amounts", () => {
+  const valid = {
+    title: "Drainage works",
+    currency: "UGX",
+    items: [{ id: "a", description: "Excavate trench", quantity: "25", unit: "m", unitRate: "1000" }],
+  };
+  assert.throws(() => calculateEstimate({ ...valid, items: [] }), /Add 1/);
+  assert.throws(() => calculateEstimate({ ...valid, items: [{ ...valid.items[0], quantity: "0" }] }), /greater than zero/);
+  assert.throws(() => calculateEstimate({ ...valid, items: [{ ...valid.items[0], unitRate: "-1" }] }), /non-negative number/);
+  assert.throws(() => calculateEstimate({ ...valid, items: [{ ...valid.items[0], quantity: "1e2" }] }), /non-negative number/);
+  assert.throws(() => calculateEstimate({ ...valid, currency: "USDX" }), /three-letter currency/);
+  assert.throws(() => calculateEstimate({
+    ...valid,
+    items: [{ ...valid.items[0], quantity: "999999999999", unitRate: "999999999999" }],
+  }), /too large to calculate safely/);
+});
+
+test("estimates persist, migrate with previous Hub versions, and appear on only their project's timeline", () => {
+  const first = addProject(createStore(), { name: "Estimate project" });
+  const second = addProject(first.store, { name: "Other project" });
+  const created = addEstimate(first.store, {
+    projectId: first.project.id,
+    title: "Culvert proposal",
+    currency: "UGX",
+    items: [{ id: "line-1", description: "Supply culvert", quantity: "12", unit: "m", unitRate: "25000" }],
+    scope: "Install the listed culvert.",
+    exclusions: "No additional work is included.",
+    assumptions: "Quantities are based on the user's measurement.",
+  });
+  const edited = updateEstimate(created.store, created.estimate.id, {
+    ...created.estimate,
+    title: "Revised culvert proposal",
+    items: [{ id: "line-1", description: "Supply culvert", quantity: "14", unit: "m", unitRate: "25000" }],
+  });
+  const reloaded = migrateStore(JSON.parse(JSON.stringify(edited.store)));
+  assert.equal(reloaded.version, 4);
+  assert.equal(estimatesForProject(reloaded, first.project.id)[0].title, "Revised culvert proposal");
+  assert.equal(estimatesForProject(reloaded, first.project.id)[0].totalMinor, "350000");
+  assert.deepEqual(timelineForProject(reloaded, first.project.id).map((entry) => entry.kind), ["estimate"]);
+  assert.equal(timelineForProject(reloaded, second.project.id).length, 0);
+
+  const phaseSeven = migrateStore({ ...created.store, version: 3, estimates: undefined });
+  assert.deepEqual(phaseSeven.estimates, []);
+  assert.equal(phaseSeven.evidence.length, created.store.evidence.length);
+  assert.throws(() => migrateStore({
+    ...edited.store,
+    estimates: [{ ...edited.estimate, totalMinor: "1" }],
+  }), /totals do not match/);
 });

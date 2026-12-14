@@ -5,15 +5,19 @@ import { mountThemeControls } from "../../../shared/theme-controls.mjs";
 import {
   addProject,
   addActivity,
+  addEstimate,
   addRecord,
   activitiesForProject,
+  calculateEstimate,
   addEvidence,
   createProjectId,
   createStore,
+  estimatesForProject,
   evidenceByteCount,
   evidenceForActivity,
   evidenceForProject,
   evidenceForRecord,
+  formatEstimateCurrency,
   isActivityOverdue,
   migrateStore,
   openItemsForProject,
@@ -22,6 +26,7 @@ import {
   saveMessageToStore,
   timelineForProject,
   updateActivity,
+  updateEstimate,
   updateEvidenceLink,
   updateRecord,
   validateEvidenceBackup,
@@ -88,14 +93,51 @@ type HubEvidence = {
   updatedAt?: string;
 };
 
-type Store = { version: number; projects: Project[]; records: HubRecord[]; activities: HubActivity[]; evidence: HubEvidence[] };
+type EstimateLine = {
+  id: string;
+  description: string;
+  quantity: string;
+  unit: string;
+  unitRate: string;
+  amountMinor: string;
+};
+
+type HubEstimate = {
+  id: string;
+  projectId: string;
+  title: string;
+  currency: string;
+  items: EstimateLine[];
+  scope: string;
+  exclusions: string;
+  assumptions: string;
+  totalMinor: string;
+  status: "draft";
+  createdAt: string;
+  updatedAt: string;
+};
+
+type Store = {
+  version: number;
+  projects: Project[];
+  records: HubRecord[];
+  activities: HubActivity[];
+  evidence: HubEvidence[];
+  estimates: HubEstimate[];
+};
 type TimelineEntry =
   | { kind: "record"; id: string; date: string; record: HubRecord }
-  | { kind: "activity"; id: string; date: string; activity: HubActivity };
+  | { kind: "activity"; id: string; date: string; activity: HubActivity }
+  | { kind: "estimate"; id: string; date: string; estimate: HubEstimate };
 type TimelineFilter = "all" | "open" | "overdue" | "complete";
 
 const STORAGE_KEY = "conya-project-hub-v1";
 const EVIDENCE_ACCEPT = ".jpg,.jpeg,.png,.webp,.pdf,.txt,application/pdf,text/plain,image/jpeg,image/png,image/webp";
+const ESTIMATE_CURRENCIES = ["UGX", "USD", "KES", "TZS", "EUR", "GBP"];
+
+function createEstimateLine(): EstimateLine {
+  return { id: createProjectId(), description: "", quantity: "", unit: "", unitRate: "", amountMinor: "0" };
+}
 
 const recordLabels: Record<HubRecord["type"], string> = {
   "daily-log": "Photo / daily report",
@@ -150,6 +192,15 @@ export default function Home() {
   const [storageUsage, setStorageUsage] = useState("");
   const [mediaWarning, setMediaWarning] = useState("");
   const [storageWarning, setStorageWarning] = useState("");
+  const [estimateTitle, setEstimateTitle] = useState("");
+  const [estimateCurrency, setEstimateCurrency] = useState("UGX");
+  const [estimateItems, setEstimateItems] = useState<EstimateLine[]>([]);
+  const [estimateScope, setEstimateScope] = useState("");
+  const [estimateExclusions, setEstimateExclusions] = useState("");
+  const [estimateAssumptions, setEstimateAssumptions] = useState("");
+  const [editingEstimateId, setEditingEstimateId] = useState("");
+  const [estimateReview, setEstimateReview] = useState(false);
+  const [printingEstimate, setPrintingEstimate] = useState<HubEstimate | null>(null);
   const latestStore = useRef(store);
   latestStore.current = store;
   const activeObjectUrls = useRef(new Set<string>());
@@ -221,6 +272,17 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    if (!printingEstimate) return;
+    const timer = window.setTimeout(() => window.print(), 100);
+    const clearPrint = () => setPrintingEstimate(null);
+    window.addEventListener("afterprint", clearPrint);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("afterprint", clearPrint);
+    };
+  }, [printingEstimate]);
+
+  useEffect(() => {
     if (!hydrated) return;
     function receiveWorkflowSave(event: MessageEvent) {
       const result = saveMessageToStore(latestStore.current, event.origin, event.data);
@@ -276,6 +338,11 @@ export default function Home() {
     [store, selectedProject],
   );
 
+  const projectEstimates = useMemo(
+    () => selectedProject ? estimatesForProject(store, selectedProject.id) as HubEstimate[] : [],
+    [store, selectedProject],
+  );
+
   const projectEvidence = useMemo(
     () => selectedProject ? evidenceForProject(store, selectedProject.id) as HubEvidence[] : [],
     [store, selectedProject],
@@ -294,8 +361,25 @@ export default function Home() {
     if (timelineFilter === "all") return true;
     if (timelineFilter === "overdue") return entry.kind === "activity" && isActivityOverdue(entry.activity);
     if (entry.kind === "record") return timelineFilter === "open" ? entry.record.open : !entry.record.open;
-    return timelineFilter === "open" ? entry.activity.status === "open" : entry.activity.status === "complete";
+    if (entry.kind === "activity") return timelineFilter === "open" ? entry.activity.status === "open" : entry.activity.status === "complete";
+    return timelineFilter === "open";
   });
+
+  const estimatePreview = useMemo(() => {
+    if (!estimateReview) return null;
+    try {
+      return calculateEstimate({
+        title: estimateTitle,
+        currency: estimateCurrency,
+        items: estimateItems,
+        scope: estimateScope,
+        exclusions: estimateExclusions,
+        assumptions: estimateAssumptions,
+      });
+    } catch {
+      return null;
+    }
+  }, [estimateReview, estimateTitle, estimateCurrency, estimateItems, estimateScope, estimateExclusions, estimateAssumptions]);
 
   function createProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -427,6 +511,119 @@ export default function Home() {
     } catch (activityError) {
       setError(activityError instanceof Error ? activityError.message : "Timeline item could not be updated.");
     }
+  }
+
+  function resetEstimateForm() {
+    setEstimateTitle("");
+    setEstimateCurrency("UGX");
+    setEstimateItems([]);
+    setEstimateScope("");
+    setEstimateExclusions("");
+    setEstimateAssumptions("");
+    setEditingEstimateId("");
+    setEstimateReview(false);
+  }
+
+  function startEstimate() {
+    if (!selectedProject) return;
+    setEditingEstimateId("");
+    setEstimateTitle(`${selectedProject.name} estimate`);
+    setEstimateCurrency("UGX");
+    setEstimateItems([createEstimateLine()]);
+    setEstimateScope("");
+    setEstimateExclusions("");
+    setEstimateAssumptions("");
+    setEstimateReview(false);
+    setError("");
+    setNotice("");
+    window.setTimeout(() => document.getElementById("estimate-builder")?.scrollIntoView({ behavior: "smooth" }), 0);
+  }
+
+  function editEstimate(estimate: HubEstimate) {
+    setEditingEstimateId(estimate.id);
+    setEstimateTitle(estimate.title);
+    setEstimateCurrency(estimate.currency);
+    setEstimateItems(estimate.items.map((item) => ({ ...item })));
+    setEstimateScope(estimate.scope);
+    setEstimateExclusions(estimate.exclusions);
+    setEstimateAssumptions(estimate.assumptions);
+    setEstimateReview(false);
+    setError("");
+    setNotice("");
+    window.setTimeout(() => document.getElementById("estimate-builder")?.scrollIntoView({ behavior: "smooth" }), 0);
+  }
+
+  function estimateInput() {
+    return {
+      title: estimateTitle,
+      currency: estimateCurrency,
+      items: estimateItems,
+      scope: estimateScope,
+      exclusions: estimateExclusions,
+      assumptions: estimateAssumptions,
+    };
+  }
+
+  function reviewEstimateDraft(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    try {
+      calculateEstimate(estimateInput());
+      setEstimateReview(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Check the estimate details and line items.");
+    }
+  }
+
+  function saveEstimateDraft() {
+    if (!selectedProject) {
+      setError("Select or create a project first.");
+      return;
+    }
+    try {
+      const input = { ...estimateInput(), projectId: selectedProject.id };
+      const result = editingEstimateId
+        ? updateEstimate(store, editingEstimateId, input)
+        : addEstimate(store, input);
+      setStore(result.store as Store);
+      resetEstimateForm();
+      setError("");
+      setNotice("Estimate saved as a draft in this project's history.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Estimate could not be saved.");
+    }
+  }
+
+  function exportEstimate(estimate: HubEstimate) {
+    const markdown = [
+      `# Estimate draft: ${estimate.title}`,
+      "",
+      `Project: ${selectedProject?.name ?? ""}`,
+      `Currency: ${estimate.currency}`,
+      `Status: Draft`,
+      "",
+      "| Description | Quantity | Unit | Unit rate | Amount |",
+      "| --- | ---: | --- | ---: | ---: |",
+      ...estimate.items.map((item) =>
+        `| ${item.description.replaceAll("|", "\\|").replaceAll("\n", "<br>")} | ${item.quantity} | ${item.unit.replaceAll("|", "\\|")} | ${item.unitRate} ${estimate.currency}/${item.unit} | ${formatEstimateCurrency(BigInt(item.amountMinor), estimate.currency)} |`,
+      ),
+      "",
+      `**Total of listed items: ${formatEstimateCurrency(BigInt(estimate.totalMinor), estimate.currency)}**`,
+      "",
+      "## Scope provided by the user",
+      estimate.scope || "Not provided.",
+      "",
+      "## Exclusions provided by the user",
+      estimate.exclusions || "Not provided.",
+      "",
+      "## Assumptions provided by the user",
+      estimate.assumptions || "Not provided.",
+      "",
+      "Review warning: Verify quantities, rates, tax treatment, scope, and contractual terms with authorised staff. This draft is not a substitute for accounting or legal advice.",
+      "",
+    ].join("\n");
+    downloadBlob(new Blob([markdown], { type: "text/markdown;charset=utf-8" }), `${estimate.title.trim().replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "estimate"}-draft.md`);
   }
 
   function openWorkflow(port: number, project: Project) {
@@ -709,6 +906,35 @@ export default function Home() {
         </div>
       </header>
 
+      {printingEstimate && (
+        <article className="estimate-print">
+          <h1>Estimate draft: {printingEstimate.title}</h1>
+          <p>Project: {store.projects.find((project) => project.id === printingEstimate.projectId)?.name ?? "Project"}</p>
+          <p>Status: Draft · Currency: {printingEstimate.currency}</p>
+          <table>
+            <thead>
+              <tr><th>Description</th><th>Quantity</th><th>Unit</th><th>Unit rate</th><th>Amount</th></tr>
+            </thead>
+            <tbody>
+              {printingEstimate.items.map((item) => (
+                <tr key={item.id}>
+                  <td>{item.description}</td>
+                  <td>{item.quantity}</td>
+                  <td>{item.unit}</td>
+                  <td>{item.unitRate} {printingEstimate.currency}</td>
+                  <td>{formatEstimateCurrency(BigInt(item.amountMinor), printingEstimate.currency)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot><tr><th colSpan={4}>Total of listed items</th><th>{formatEstimateCurrency(BigInt(printingEstimate.totalMinor), printingEstimate.currency)}</th></tr></tfoot>
+          </table>
+          <h2>Scope provided by the user</h2><p>{printingEstimate.scope || "Not provided."}</p>
+          <h2>Exclusions provided by the user</h2><p>{printingEstimate.exclusions || "Not provided."}</p>
+          <h2>Assumptions provided by the user</h2><p>{printingEstimate.assumptions || "Not provided."}</p>
+          <p><strong>Review warning:</strong> Verify quantities, rates, tax treatment, scope, and contractual terms with authorised staff. This draft is not a substitute for accounting or legal advice.</p>
+        </article>
+      )}
+
       <div className="layout">
         <aside className="sidebar" aria-label="Projects">
           <h2>Projects</h2>
@@ -744,7 +970,7 @@ export default function Home() {
                   </p>
                   <p className="muted">Keep project records, follow-ups, and selected source files together in this browser. Conya prepares work records only; it does not provide or arrange construction services. Have a qualified project professional review records before relying on them.</p>
                 </div>
-                <span className="badge">{projectRecords.length} saved records</span>
+                <span className="badge">{projectRecords.length} records · {projectEstimates.length} estimates</span>
               </div>
 
               {notice && <div className="notice" role="status">{notice}</div>}
@@ -870,11 +1096,185 @@ export default function Home() {
                 </section>
               </div>
 
+              <section className="card estimate-section" id="estimate-builder">
+                <div className="timeline-heading">
+                  <div>
+                    <h2>Project estimates</h2>
+                    <p className="muted">Build and review an estimate draft for this project. Nothing is sent or approved.</p>
+                  </div>
+                  {!estimateItems.length && (
+                    <button className="button" type="button" disabled={!hydrated || evidenceBusy} onClick={startEstimate}>Create estimate</button>
+                  )}
+                </div>
+
+                {estimateItems.length > 0 && (
+                  <form className="form" onSubmit={reviewEstimateDraft}>
+                    <h3>{editingEstimateId ? "Edit estimate draft" : "New estimate draft"}</h3>
+                    <ol className="estimate-steps" aria-label="Estimate steps">
+                      <li aria-current={estimateReview ? undefined : "step"}>1. Describe work</li>
+                      <li aria-current={estimateReview ? "step" : undefined}>2. Review and save draft</li>
+                    </ol>
+                    {!estimateReview ? (
+                      <>
+                        <div className="form-row">
+                          <label>
+                            Estimate title
+                            <input required maxLength={200} value={estimateTitle} onChange={(event) => setEstimateTitle(event.target.value)} />
+                          </label>
+                          <label>
+                            Currency
+                            <select value={estimateCurrency} onChange={(event) => setEstimateCurrency(event.target.value)}>
+                              {ESTIMATE_CURRENCIES.map((currency) => <option key={currency} value={currency}>{currency}</option>)}
+                            </select>
+                          </label>
+                        </div>
+                        <p className="muted estimate-guidance">
+                          Enter only quantities, units, and rates you supply. No prices, taxes, markup, overhead, or other charges are added automatically. Add any additional amount as its own clearly named line.
+                        </p>
+                        <div className="estimate-lines">
+                          {estimateItems.map((item, index) => (
+                            <fieldset className="estimate-line" key={item.id}>
+                              <legend>Line item {index + 1}</legend>
+                              <label>
+                                Work description
+                                <input
+                                  required
+                                  maxLength={500}
+                                  value={item.description}
+                                  onChange={(event) => setEstimateItems((items) => items.map((line) => line.id === item.id ? { ...line, description: event.target.value } : line))}
+                                  placeholder="e.g. Excavate and dispose trench material"
+                                />
+                              </label>
+                              <div className="form-row estimate-line-values">
+                                <label>
+                                  Quantity
+                                  <input
+                                    required
+                                    inputMode="decimal"
+                                    value={item.quantity}
+                                    onChange={(event) => setEstimateItems((items) => items.map((line) => line.id === item.id ? { ...line, quantity: event.target.value } : line))}
+                                    placeholder="e.g. 25"
+                                  />
+                                </label>
+                                <label>
+                                  Unit
+                                  <input
+                                    required
+                                    maxLength={30}
+                                    value={item.unit}
+                                    onChange={(event) => setEstimateItems((items) => items.map((line) => line.id === item.id ? { ...line, unit: event.target.value } : line))}
+                                    placeholder="m, m², m³, each"
+                                  />
+                                </label>
+                                <label>
+                                  Unit rate ({estimateCurrency})
+                                  <input
+                                    required
+                                    inputMode="decimal"
+                                    value={item.unitRate}
+                                    onChange={(event) => setEstimateItems((items) => items.map((line) => line.id === item.id ? { ...line, unitRate: event.target.value } : line))}
+                                    placeholder="Enter your rate"
+                                  />
+                                </label>
+                              </div>
+                              {estimateItems.length > 1 && (
+                                <button
+                                  className="button secondary"
+                                  type="button"
+                                  onClick={() => setEstimateItems((items) => items.filter((line) => line.id !== item.id))}
+                                >
+                                  Remove line {index + 1}
+                                </button>
+                              )}
+                            </fieldset>
+                          ))}
+                        </div>
+                        <button className="button secondary" type="button" disabled={estimateItems.length >= 100} onClick={() => setEstimateItems((items) => [...items, createEstimateLine()])}>Add line item</button>
+                        <label>
+                          Scope of work (your wording)
+                          <textarea maxLength={10_000} value={estimateScope} onChange={(event) => setEstimateScope(event.target.value)} placeholder="Describe only the work you intend to include." />
+                        </label>
+                        <label>
+                          Exclusions (your wording)
+                          <textarea maxLength={10_000} value={estimateExclusions} onChange={(event) => setEstimateExclusions(event.target.value)} placeholder="List work or costs you want to exclude, if applicable." />
+                        </label>
+                        <label>
+                          Assumptions (your wording)
+                          <textarea maxLength={10_000} value={estimateAssumptions} onChange={(event) => setEstimateAssumptions(event.target.value)} placeholder="Record assumptions you have checked, if applicable." />
+                        </label>
+                        <button className="button" type="submit" disabled={!hydrated || evidenceBusy}>Continue to review</button>
+                      </>
+                    ) : (
+                      <>
+                        <h3>{estimateTitle}</h3>
+                        <p className="muted">{selectedProject.name} · Draft · {estimateCurrency}</p>
+                        {estimatePreview ? (
+                          <div className="estimate-review-table">
+                            <table>
+                              <thead>
+                                <tr><th>Description</th><th>Quantity</th><th>Unit</th><th>Unit rate</th><th>Amount</th></tr>
+                              </thead>
+                              <tbody>
+                                {estimatePreview.items.map((item: EstimateLine & { amountMinor: bigint }) => (
+                                  <tr key={item.id}>
+                                    <td>{item.description}</td>
+                                    <td>{item.quantity}</td>
+                                    <td>{item.unit}</td>
+                                    <td>{item.unitRate} {estimateCurrency}</td>
+                                    <td>{formatEstimateCurrency(item.amountMinor, estimateCurrency)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                              <tfoot><tr><th colSpan={4}>Total of listed items</th><th>{formatEstimateCurrency(estimatePreview.totalMinor, estimateCurrency)}</th></tr></tfoot>
+                            </table>
+                          </div>
+                        ) : <p className="notice error">Estimate details need to be checked before saving.</p>}
+                        <div className="estimate-notes">
+                          <h4>Scope</h4><p>{estimateScope || "Not provided."}</p>
+                          <h4>Exclusions</h4><p>{estimateExclusions || "Not provided."}</p>
+                          <h4>Assumptions</h4><p>{estimateAssumptions || "Not provided."}</p>
+                        </div>
+                        <p className="notice estimate-warning" role="note">
+                          Verify quantities, rates, tax treatment, scope, and contractual terms with authorised staff. This draft is not a substitute for accounting or legal advice.
+                        </p>
+                        <div className="workflow-actions">
+                          <button className="button secondary" type="button" onClick={() => setEstimateReview(false)}>Back to edit</button>
+                          <button className="button" type="button" disabled={!hydrated || evidenceBusy || !estimatePreview} onClick={saveEstimateDraft}>Save as draft in project</button>
+                          <button className="button secondary" type="button" onClick={resetEstimateForm}>Cancel</button>
+                        </div>
+                      </>
+                    )}
+                  </form>
+                )}
+
+                {projectEstimates.length ? (
+                  <div className="record-list estimate-list">
+                    {projectEstimates.map((estimate) => (
+                      <article className="card estimate-card" key={estimate.id}>
+                        <div className="record-head">
+                          <strong>{estimate.title}</strong>
+                          <span className="badge open">Draft</span>
+                        </div>
+                        <p>{formatEstimateCurrency(BigInt(estimate.totalMinor), estimate.currency)} · {estimate.items.length} listed line item{estimate.items.length === 1 ? "" : "s"}</p>
+                        <small className="muted">Updated {formatDate(estimate.updatedAt)}</small>
+                        <div className="workflow-actions">
+                          <button className="button secondary" type="button" disabled={evidenceBusy} onClick={() => editEstimate(estimate)}>Edit draft</button>
+                          <button className="button secondary" type="button" onClick={() => exportEstimate(estimate)}>Download Markdown</button>
+                          <button className="button secondary" type="button" onClick={() => setPrintingEstimate(estimate)}>Print / save PDF</button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  !estimateItems.length && <div className="empty">No estimate drafts for this project yet.</div>
+                )}
+              </section>
+
               <section className="card" style={{ marginTop: 12 }}>
                 <div className="timeline-heading">
                   <div>
                     <h2>Project timeline</h2>
-                    <p className="muted">{projectActivities.length} milestones and follow-ups · records and due dates are shown in date order</p>
+                    <p className="muted">{projectActivities.length} milestones and follow-ups · {projectEstimates.length} estimate drafts · records and due dates are shown in date order</p>
                   </div>
                   <label className="filter-label">
                     Show
@@ -902,6 +1302,27 @@ export default function Home() {
                               <p className="muted">{recordLabels[record.type]} · {formatDate(record.createdAt)}</p>
                               <p>{record.summary}</p>
                               {renderEvidenceReferences(evidenceForRecord(store, record.id) as HubEvidence[])}
+                            </article>
+                          </li>
+                        );
+                      }
+                      if (entry.kind === "estimate") {
+                        const estimate = entry.estimate;
+                        return (
+                          <li className="timeline-item" key={`estimate-${estimate.id}`}>
+                            <span className="timeline-dot estimate-dot" aria-hidden="true" />
+                            <article className="timeline-card">
+                              <div className="record-head">
+                                <strong>{estimate.title}</strong>
+                                <span className="badge open">Estimate draft</span>
+                              </div>
+                              <p className="muted">{formatDate(estimate.updatedAt)} · {estimate.items.length} listed line item{estimate.items.length === 1 ? "" : "s"}</p>
+                              <p><strong>{formatEstimateCurrency(BigInt(estimate.totalMinor), estimate.currency)}</strong></p>
+                              <div className="workflow-actions">
+                                <button className="button secondary" type="button" disabled={evidenceBusy} onClick={() => editEstimate(estimate)}>Edit draft</button>
+                                <button className="button secondary" type="button" onClick={() => exportEstimate(estimate)}>Download Markdown</button>
+                                <button className="button secondary" type="button" onClick={() => setPrintingEstimate(estimate)}>Print / save PDF</button>
+                              </div>
                             </article>
                           </li>
                         );
