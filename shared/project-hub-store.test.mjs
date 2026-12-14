@@ -1,15 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  addCost,
   addActivity,
   addEstimate,
   addEvidence,
   addProject,
   addRecord,
+  archiveCost,
   calculateEstimate,
+  compareCostsToEstimates,
+  costSummaryForProject,
+  costsForProject,
   createStore,
   estimatesForProject,
   evidenceForActivity,
+  evidenceForCost,
   evidenceForProject,
   evidenceForRecord,
   isActivityOverdue,
@@ -21,6 +27,7 @@ import {
   timelineForProject,
   updateEvidenceLink,
   updateActivity,
+  updateCost,
   updateEstimate,
   updateRecord,
 } from "./project-hub-store.mjs";
@@ -129,7 +136,7 @@ test("v1 browser data migrates without losing projects or records", () => {
     records: [{ id: "r1", projectId: "p1", title: "Legacy record" }],
   };
   const migrated = migrateStore(legacy);
-  assert.equal(migrated.version, 4);
+  assert.equal(migrated.version, 5);
   assert.deepEqual(migrated.projects, legacy.projects);
   assert.deepEqual(migrated.records, legacy.records);
   assert.deepEqual(migrated.activities, []);
@@ -139,7 +146,7 @@ test("v1 browser data migrates without losing projects or records", () => {
     version: 2,
     activities: [{ id: "a1", projectId: "p1", title: "Legacy action" }],
   });
-  assert.equal(phaseSix.version, 4);
+  assert.equal(phaseSix.version, 5);
   assert.deepEqual(phaseSix.activities, [{ id: "a1", projectId: "p1", title: "Legacy action" }]);
   assert.deepEqual(phaseSix.evidence, []);
   assert.throws(() => migrateStore({ ...legacy, version: 99 }), /Unsupported/);
@@ -335,7 +342,7 @@ test("estimates persist, migrate with previous Hub versions, and appear on only 
     items: [{ id: "line-1", description: "Supply culvert", quantity: "14", unit: "m", unitRate: "25000" }],
   });
   const reloaded = migrateStore(JSON.parse(JSON.stringify(edited.store)));
-  assert.equal(reloaded.version, 4);
+  assert.equal(reloaded.version, 5);
   assert.equal(estimatesForProject(reloaded, first.project.id)[0].title, "Revised culvert proposal");
   assert.equal(estimatesForProject(reloaded, first.project.id)[0].totalMinor, "350000");
   assert.deepEqual(timelineForProject(reloaded, first.project.id).map((entry) => entry.kind), ["estimate"]);
@@ -344,8 +351,178 @@ test("estimates persist, migrate with previous Hub versions, and appear on only 
   const phaseSeven = migrateStore({ ...created.store, version: 3, estimates: undefined });
   assert.deepEqual(phaseSeven.estimates, []);
   assert.equal(phaseSeven.evidence.length, created.store.evidence.length);
+  const phaseEight = migrateStore({ ...created.store, version: 4, costs: undefined });
+  assert.equal(phaseEight.estimates[0].title, created.estimate.title);
+  assert.deepEqual(phaseEight.costs, []);
   assert.throws(() => migrateStore({
     ...edited.store,
     estimates: [{ ...edited.estimate, totalMinor: "1" }],
   }), /totals do not match/);
+});
+
+test("cost entries validate manual amounts and use exact currency minor units without inferred values", () => {
+  const project = addProject(createStore(), { name: "Cost project" });
+  const details = {
+    projectId: project.project.id,
+    date: "2026-12-14",
+    category: "Materials",
+    description: "Cement bags delivered",
+    amount: "125000",
+    currency: "UGX",
+    vendor: "Local supplier",
+    reference: "Receipt 018",
+  };
+  const saved = addCost(project.store, details);
+  assert.equal(saved.cost.amountMinor, "125000");
+  assert.equal(saved.cost.archived, false);
+  assert.equal(Object.hasOwn(saved.cost, "tax"), false);
+  assert.equal(costSummaryForProject(saved.store, project.project.id)[0].totalMinor, 125000n);
+
+  assert.throws(() => addCost(project.store, { ...details, amount: "0" }), /greater than zero/);
+  assert.throws(() => addCost(project.store, { ...details, amount: "-5" }), /non-negative number/);
+  assert.throws(() => addCost(project.store, { ...details, amount: "125000.5" }), /no more than 0 decimal places/);
+  assert.throws(() => addCost(project.store, { ...details, date: "2026-02-30" }), /valid cost date/);
+  assert.throws(() => addCost(project.store, { ...details, category: "Tax" }), /cost category/);
+  assert.throws(() => addCost(project.store, { ...details, currency: "USDX" }), /three-letter currency/);
+
+  const dollars = addCost(saved.store, { ...details, amount: "12.34", currency: "USD", category: "Other" });
+  assert.equal(dollars.cost.amountMinor, "1234");
+  assert.equal(costSummaryForProject(dollars.store, project.project.id).length, 2);
+});
+
+test("costs can be corrected, archived, restored, linked to evidence, and persist in migration", () => {
+  const project = addProject(createStore(), { name: "Cost history project" });
+  const created = addCost(project.store, {
+    projectId: project.project.id,
+    date: "2026-12-14",
+    category: "Transport",
+    description: "Material delivery",
+    amount: "50000",
+    currency: "UGX",
+  });
+  const evidence = addEvidence(created.store, {
+    projectId: project.project.id,
+    costId: created.cost.id,
+    fileName: "receipt.pdf",
+    mimeType: "application/pdf",
+    size: 12,
+  });
+  assert.equal(evidenceForCost(evidence.store, created.cost.id).length, 1);
+  assert.throws(() => addEvidence(evidence.store, {
+    projectId: project.project.id,
+    costId: "missing",
+    recordId: "also-missing",
+    fileName: "other.pdf",
+    mimeType: "application/pdf",
+    size: 12,
+  }), /one linked record/);
+
+  const corrected = updateCost(evidence.store, created.cost.id, {
+    date: "2026-12-13",
+    category: "Transport",
+    description: "Corrected delivery amount",
+    amount: "55000",
+    currency: "UGX",
+    vendor: "",
+    reference: "Receipt corrected",
+  });
+  assert.equal(corrected.cost.amountMinor, "55000");
+  assert.equal(corrected.cost.description, "Corrected delivery amount");
+  const archived = archiveCost(corrected.store, created.cost.id);
+  assert.equal(costSummaryForProject(archived, project.project.id).length, 0);
+  assert.equal(costsForProject(archived, project.project.id)[0].archived, true);
+  const restored = archiveCost(archived, created.cost.id, false);
+  const reloaded = migrateStore(JSON.parse(JSON.stringify(restored)));
+  assert.equal(reloaded.costs[0].amountMinor, "55000");
+  assert.equal(evidenceForCost(reloaded, created.cost.id).length, 1);
+  for (const version of [1, 2, 3, 4]) {
+    const old = {
+      ...reloaded,
+      version,
+      activities: version === 1 ? undefined : reloaded.activities,
+      evidence: version < 3 ? undefined : reloaded.evidence.map(({ costId, ...entry }) => entry),
+      estimates: version < 4 ? undefined : reloaded.estimates,
+      costs: undefined,
+    };
+    const migrated = migrateStore(old);
+    assert.deepEqual(migrated.costs, []);
+    assert.equal(migrated.projects[0].id, project.project.id);
+  }
+});
+
+test("estimate comparisons require an explicit line link, unchanged scope, and matching currency", () => {
+  const project = addProject(createStore(), { name: "Variance project" });
+  const estimate = addEstimate(project.store, {
+    projectId: project.project.id,
+    title: "Drainage estimate",
+    currency: "UGX",
+    items: [
+      { id: "line-a", description: "Supply culvert", quantity: "10", unit: "m", unitRate: "10000" },
+      { id: "line-b", description: "Excavate trench", quantity: "5", unit: "m", unitRate: "2000" },
+    ],
+  });
+  const linked = addCost(estimate.store, {
+    projectId: project.project.id,
+    date: "2026-12-14",
+    category: "Materials",
+    description: "Culvert delivery",
+    amount: "80000",
+    currency: "UGX",
+    estimateId: estimate.estimate.id,
+    estimateLineId: "line-a",
+  });
+  const secondActual = addCost(linked.store, {
+    projectId: project.project.id,
+    date: "2026-12-14",
+    category: "Transport",
+    description: "Delivery charge",
+    amount: "10000",
+    currency: "UGX",
+    estimateId: estimate.estimate.id,
+    estimateLineId: "line-a",
+  });
+  const usd = addCost(secondActual.store, {
+    projectId: project.project.id,
+    date: "2026-12-14",
+    category: "Materials",
+    description: "Imported fittings",
+    amount: "10.00",
+    currency: "USD",
+    estimateId: estimate.estimate.id,
+    estimateLineId: "line-a",
+  });
+  const unlinked = addCost(usd.store, {
+    projectId: project.project.id,
+    date: "2026-12-14",
+    category: "Labour",
+    description: "Unassigned labour",
+    amount: "15000",
+    currency: "UGX",
+  });
+  const comparisons = compareCostsToEstimates(unlinked.store, project.project.id);
+  assert.equal(comparisons.find((item) => item.actualCurrency === "UGX").actualMinor, 90000n);
+  assert.equal(comparisons.find((item) => item.actualCurrency === "UGX").varianceMinor, -10000n);
+  assert.equal(comparisons.find((item) => item.actualCurrency === "USD").status, "currency-mismatch");
+  assert.equal(comparisons.find((item) => item.description === "Excavate trench").status, "no-actual");
+  assert.equal(comparisons.length, 3);
+
+  const changedEstimate = updateEstimate(usd.store, estimate.estimate.id, {
+    ...estimate.estimate,
+    items: [
+      { id: "line-a", description: "Supply and install culvert", quantity: "10", unit: "m", unitRate: "10000" },
+      estimate.estimate.items[1],
+    ],
+  });
+  const changed = compareCostsToEstimates(changedEstimate.store, project.project.id);
+  assert.ok(changed.filter((item) => item.status === "scope-changed").length);
+  assert.ok(changed.filter((item) => item.status === "scope-changed").every((item) => item.varianceMinor === null));
+  assert.throws(() => addCost(changedEstimate.store, {
+    projectId: project.project.id,
+    date: "2026-12-14",
+    category: "Materials",
+    description: "Cross-project",
+    amount: "1",
+    currency: "UGX",
+    estimateId: "missing",
+  }), /belong to this project/);
 });
