@@ -40,12 +40,22 @@ The public [free-service page](https://freebuff.com/free) currently says ads fun
 
 Vercel's [pricing page](https://vercel.com/pricing) currently lists Hobby at $0/month, and its [Hobby-plan docs](https://vercel.com/docs/plans/hobby) document monthly usage limits and pauses after some limits are exceeded. The [limits page](https://vercel.com/docs/limits) lists further account caps. This does not make Vercel permanently free or suitable for every account/use; check the current terms, quotas, and intended use before connecting a repository. Usage-limit pauses can interrupt access, and paid plans/add-ons exist.
 
+The repository deploys as **one Vercel project with four services**. The root [`vercel.json`](../vercel.json) defines the services and the public paths:
+
+| Path | Service | App |
+| --- | --- | --- |
+| `/` | `project-hub` | [Project Hub](../demo/project-hub) |
+| `/photo-report` | `photo-report` | [Photo Report](../demo/photo-report) |
+| `/rfi-drafter` | `rfi-drafter` | [RFI and Variation Drafter](../demo/rfi-drafter) |
+| `/checklist` | `checklist` | [Civil Checklist](../demo/checklist) |
+
 To try a public prototype:
 
-1. Run the app locally first and confirm the build works with `npm run build`.
-2. In Vercel, import the GitHub repository and create **one project per demo**.
-3. Set that project's **Root Directory** to `demo/photo-report`, `demo/rfi-drafter`, or `demo/checklist`. Keep the detected Next.js framework and build defaults; no environment variables are needed for the documented browser/local mode.
-4. Deploy the prototype, then inspect the public URL and current usage/terms.
+1. Run the apps locally first and confirm each build works with `npm run build`.
+2. In Vercel, import the GitHub repository. Keep the repository root as the project root so Vercel reads `vercel.json`; no Root Directory override and no environment variables are needed for the documented browser/local mode.
+3. Deploy the project, then open each path above and check the public URL and current usage/terms.
+
+Each demo reads its own service URL from [`shared/service-urls.mjs`](../shared/service-urls.mjs): locally from the tool's port, and on the deployment from the shared domain and path. The tools and the Hub talk to each other only in the browser, through `postMessage` on that origin. Set `NEXT_PUBLIC_PROJECT_HUB_URL`, `NEXT_PUBLIC_PHOTO_REPORT_URL`, `NEXT_PUBLIC_RFI_DRAFTER_URL`, or `NEXT_PUBLIC_CHECKLIST_URL` to point a tool at a different host.
 
 For the strict $0 mode, do not set `GEMINI_API_KEY`. Without it, the optional Photo Report provider route is not configured; use local mode only. A deployment is externally hosted and should use fictional/demo data only. Do not treat it as a secure private site-record store or a production service.
 

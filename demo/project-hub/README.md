@@ -28,7 +28,7 @@ cd ../rfi-drafter && npm run dev -- --port 3001
 cd ../checklist && npm run dev -- --port 3002
 ```
 
-The Hub opens these tools with the selected project context. Their schema-validated `postMessage` record saves remain limited to the configured localhost ports and existing project IDs. Review the result in its workflow, save it to the Hub, then add selected evidence files from the Hub's **Project evidence** section. Files can be associated with that saved record, a project milestone/follow-up, an actual cost, or a materials request. A linked file reference is shown on the relevant record or timeline item.
+The Hub opens these tools with the selected project context. Their schema-validated `postMessage` record saves accept only the Hub's own origin, the tool's local port, and existing project IDs. Review the result in its workflow, save it to the Hub, then add selected evidence files from the Hub's **Project evidence** section. Files can be associated with that saved record, a project milestone/follow-up, an actual cost, or a materials request. A linked file reference is shown on the relevant record or timeline item.
 
 ## Evidence library and storage
 

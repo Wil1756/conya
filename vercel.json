@@ -1,0 +1,39 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "project-hub": {
+      "root": "demo/project-hub",
+      "framework": "nextjs"
+    },
+    "photo-report": {
+      "root": "demo/photo-report",
+      "framework": "nextjs"
+    },
+    "rfi-drafter": {
+      "root": "demo/rfi-drafter",
+      "framework": "nextjs"
+    },
+    "checklist": {
+      "root": "demo/checklist",
+      "framework": "nextjs"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/photo-report/:path*",
+      "destination": { "service": "photo-report" }
+    },
+    {
+      "source": "/rfi-drafter/:path*",
+      "destination": { "service": "rfi-drafter" }
+    },
+    {
+      "source": "/checklist/:path*",
+      "destination": { "service": "checklist" }
+    },
+    {
+      "source": "/(.*)",
+      "destination": { "service": "project-hub" }
+    }
+  ]
+}
