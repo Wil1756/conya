@@ -1,21 +1,45 @@
 "use client";
 
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { mountThemeControls } from "../../../shared/theme-controls.mjs";
 import {
   addProject,
   addActivity,
   addRecord,
   activitiesForProject,
+  addEvidence,
+  createProjectId,
   createStore,
+  evidenceByteCount,
+  evidenceForActivity,
+  evidenceForProject,
+  evidenceForRecord,
   isActivityOverdue,
   migrateStore,
   openItemsForProject,
+  removeEvidence,
   recordsForProject,
   saveMessageToStore,
   timelineForProject,
   updateActivity,
+  updateEvidenceLink,
   updateRecord,
+  validateEvidenceBackup,
 } from "../../../shared/project-hub-store.mjs";
+import {
+  blobToBase64,
+  decodeBackupEvidenceFile,
+  deleteEvidenceBlob,
+  formatByteCount,
+  getEvidenceBlob,
+  MAX_BACKUP_BYTES,
+  MAX_EVIDENCE_FILE_BYTES,
+  MAX_EVIDENCE_FILES,
+  MAX_LIBRARY_BYTES,
+  replaceEvidenceBlobs,
+  saveEvidenceBlob,
+  validateEvidenceFile,
+} from "../../../shared/project-hub-evidence.mjs";
 
 type Project = {
   id: string;
@@ -52,13 +76,26 @@ type HubActivity = {
   updatedAt?: string;
 };
 
-type Store = { version: number; projects: Project[]; records: HubRecord[]; activities: HubActivity[] };
+type HubEvidence = {
+  id: string;
+  projectId: string;
+  recordId: string;
+  activityId: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  createdAt: string;
+  updatedAt?: string;
+};
+
+type Store = { version: number; projects: Project[]; records: HubRecord[]; activities: HubActivity[]; evidence: HubEvidence[] };
 type TimelineEntry =
   | { kind: "record"; id: string; date: string; record: HubRecord }
   | { kind: "activity"; id: string; date: string; activity: HubActivity };
 type TimelineFilter = "all" | "open" | "overdue" | "complete";
 
 const STORAGE_KEY = "conya-project-hub-v1";
+const EVIDENCE_ACCEPT = ".jpg,.jpeg,.png,.webp,.pdf,.txt,application/pdf,text/plain,image/jpeg,image/png,image/webp";
 
 const recordLabels: Record<HubRecord["type"], string> = {
   "daily-log": "Photo / daily report",
@@ -82,6 +119,7 @@ function formatDueDate(value?: string) {
 }
 
 export default function Home() {
+  useEffect(() => mountThemeControls(), []);
   const [store, setStore] = useState<Store>(createStore());
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [hydrated, setHydrated] = useState(false);
@@ -107,6 +145,15 @@ export default function Home() {
   const [activityRecordId, setActivityRecordId] = useState("");
   const [editingActivityId, setEditingActivityId] = useState("");
   const [timelineFilter, setTimelineFilter] = useState<TimelineFilter>("all");
+  const [evidenceLinkTarget, setEvidenceLinkTarget] = useState("");
+  const [evidenceBusy, setEvidenceBusy] = useState(false);
+  const [storageUsage, setStorageUsage] = useState("");
+  const [mediaWarning, setMediaWarning] = useState("");
+  const [storageWarning, setStorageWarning] = useState("");
+  const latestStore = useRef(store);
+  latestStore.current = store;
+  const activeObjectUrls = useRef(new Set<string>());
+  const objectUrlTimers = useRef(new Map<string, number>());
 
   useEffect(() => {
     let loadedSuccessfully = false;
@@ -133,9 +180,50 @@ export default function Home() {
   }, [store, hydrated]);
 
   useEffect(() => {
+    if (!hydrated || !navigator.storage?.estimate) return;
+    let active = true;
+    navigator.storage.estimate().then(({ usage, quota }) => {
+      if (!active || typeof usage !== "number" || typeof quota !== "number") return;
+      const percent = quota > 0 ? Math.round((usage / quota) * 100) : 0;
+      setStorageUsage(`${formatByteCount(usage)} of ${formatByteCount(quota)} browser storage used (${percent}%).`);
+      setStorageWarning(percent >= 80
+        ? "Browser storage is nearly full. Export a backup and remove unneeded files or free browser storage space."
+        : "");
+    }).catch(() => {
+      if (active) setStorageUsage("Browser storage usage is unavailable.");
+    });
+    return () => { active = false; };
+  }, [store.evidence.length, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    let active = true;
+    Promise.all(store.evidence.map(async (entry) => {
+      const saved = await getEvidenceBlob(entry.id);
+      return !saved || saved.fileName !== entry.fileName || saved.mimeType !== entry.mimeType || saved.size !== entry.size;
+    })).then((missing) => {
+      if (!active) return;
+      const count = missing.filter(Boolean).length;
+      setMediaWarning(count
+        ? `${count} indexed evidence file${count === 1 ? " is" : "s are"} missing from browser storage. Import a complete backup to restore them.`
+        : "");
+    }).catch((cause) => {
+      if (active) setMediaWarning(cause instanceof Error ? cause.message : "Evidence storage could not be checked.");
+    });
+    return () => { active = false; };
+  }, [store.evidence, hydrated]);
+
+  useEffect(() => () => {
+    for (const timer of objectUrlTimers.current.values()) window.clearTimeout(timer);
+    for (const url of activeObjectUrls.current) URL.revokeObjectURL(url);
+    objectUrlTimers.current.clear();
+    activeObjectUrls.current.clear();
+  }, []);
+
+  useEffect(() => {
     if (!hydrated) return;
     function receiveWorkflowSave(event: MessageEvent) {
-      const result = saveMessageToStore(store, event.origin, event.data);
+      const result = saveMessageToStore(latestStore.current, event.origin, event.data);
       if (!result.ok) {
         setError(result.error || "Rejected: invalid workflow save.");
         setNotice("");
@@ -150,7 +238,8 @@ export default function Home() {
         }
         return;
       }
-      setStore(result.store as Store);
+      latestStore.current = result.store as Store;
+      setStore(latestStore.current);
       setNotice("Reviewed workflow result saved to project history.");
       setError("");
       if (event.source && "postMessage" in event.source) {
@@ -165,7 +254,7 @@ export default function Home() {
     }
     window.addEventListener("message", receiveWorkflowSave);
     return () => window.removeEventListener("message", receiveWorkflowSave);
-  }, [store, hydrated]);
+  }, [hydrated]);
 
   const selectedProject = useMemo(
     () => store.projects.find((project) => project.id === selectedProjectId) ?? null,
@@ -184,6 +273,15 @@ export default function Home() {
 
   const projectActivities = useMemo(
     () => selectedProject ? activitiesForProject(store, selectedProject.id) as HubActivity[] : [],
+    [store, selectedProject],
+  );
+
+  const projectEvidence = useMemo(
+    () => selectedProject ? evidenceForProject(store, selectedProject.id) as HubEvidence[] : [],
+    [store, selectedProject],
+  );
+  const projectEvidenceBytes = useMemo(
+    () => selectedProject ? evidenceByteCount(store, selectedProject.id) as number : 0,
     [store, selectedProject],
   );
 
@@ -216,6 +314,7 @@ export default function Home() {
     });
     setStore(result.store as Store);
     setSelectedProjectId(result.project.id);
+    setEvidenceLinkTarget("");
     setProjectName("");
     setProjectLocation("");
     setProjectStatus("active");
@@ -338,14 +437,203 @@ export default function Home() {
     window.open(url.toString(), "_blank");
   }
 
-  function exportBackup() {
-    const blob = new Blob([JSON.stringify(store, null, 2)], { type: "application/json" });
+  function downloadBlob(blob: Blob, fileName: string) {
     const url = URL.createObjectURL(blob);
+    activeObjectUrls.current.add(url);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `conya-project-hub-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
+    link.download = fileName;
+    try {
+      link.click();
+    } catch (cause) {
+      URL.revokeObjectURL(url);
+      activeObjectUrls.current.delete(url);
+      throw cause;
+    }
+    const timer = window.setTimeout(() => {
+      URL.revokeObjectURL(url);
+      activeObjectUrls.current.delete(url);
+      objectUrlTimers.current.delete(url);
+    }, 1000);
+    objectUrlTimers.current.set(url, timer);
+  }
+
+  async function downloadEvidence(entry: HubEvidence) {
+    try {
+      const saved = await getEvidenceBlob(entry.id);
+      if (!saved || saved.fileName !== entry.fileName || saved.mimeType !== entry.mimeType || saved.size !== entry.size) {
+        throw new Error(`“${entry.fileName}” is missing or does not match its saved index. Import a complete backup to restore it.`);
+      }
+      downloadBlob(saved.blob, entry.fileName);
+      setError("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The evidence file could not be retrieved.");
+    }
+  }
+
+  async function uploadEvidence(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (!selectedProject || !files.length) return;
+    setError("");
+    setNotice("");
+    setEvidenceBusy(true);
+    const savedIds: string[] = [];
+    try {
+      const currentStore = latestStore.current;
+      if (currentStore.evidence.length + files.length > MAX_EVIDENCE_FILES) {
+        throw new Error(`The browser library can contain up to ${MAX_EVIDENCE_FILES} evidence files.`);
+      }
+      const validated = await Promise.all(files.map(async (file) => ({ file, metadata: await validateEvidenceFile(file) })));
+      const incomingBytes = validated.reduce((total, item) => total + item.metadata.size, 0);
+      const currentLibraryBytes = currentStore.evidence.reduce((total, entry) => total + entry.size, 0);
+      if (currentLibraryBytes + incomingBytes > MAX_LIBRARY_BYTES) {
+        throw new Error("The evidence library is limited to 50 MB across all projects. Remove files or choose fewer/smaller files.");
+      }
+      let checkedStore = currentStore;
+      const pending = validated.map(({ file, metadata }) => {
+        const [targetType, targetId = ""] = evidenceLinkTarget.split(":", 2);
+        const id = createProjectId();
+        const result = addEvidence(checkedStore, {
+          id,
+          projectId: selectedProject.id,
+          recordId: targetType === "record" ? targetId : "",
+          activityId: targetType === "activity" ? targetId : "",
+          ...metadata,
+        });
+        checkedStore = result.store as Store;
+        return { file, metadata, evidence: result.evidence as HubEvidence };
+      });
+      for (const item of pending) {
+        await saveEvidenceBlob(item.evidence.id, item.file, item.metadata);
+        savedIds.push(item.evidence.id);
+      }
+      let nextStore = latestStore.current;
+      for (const item of pending) {
+        const result = addEvidence(nextStore, {
+          id: item.evidence.id,
+          projectId: item.evidence.projectId,
+          recordId: item.evidence.recordId,
+          activityId: item.evidence.activityId,
+          ...item.metadata,
+        });
+        nextStore = result.store as Store;
+      }
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextStore));
+      latestStore.current = nextStore;
+      setStore(nextStore);
+      setNotice(`${pending.length} evidence file${pending.length === 1 ? "" : "s"} saved in this browser.`);
+    } catch (cause) {
+      const cleanupFailures: string[] = [];
+      for (const id of savedIds) {
+        try {
+          await deleteEvidenceBlob(id);
+        } catch {
+          cleanupFailures.push(id);
+        }
+      }
+      const detail = cause instanceof Error ? cause.message : "Evidence files could not be saved.";
+      setError(cleanupFailures.length ? `${detail} Some temporary file data could not be removed; export a backup before continuing.` : detail);
+    } finally {
+      setEvidenceBusy(false);
+    }
+  }
+
+  async function removeEvidenceFile(entry: HubEvidence) {
+    if (!window.confirm(`Remove “${entry.fileName}” from this project? This cannot be undone without a backup.`)) return;
+    setError("");
+    setNotice("");
+    try {
+      const saved = await getEvidenceBlob(entry.id);
+      const nextStore = removeEvidence(store, entry.id) as Store;
+      await deleteEvidenceBlob(entry.id);
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextStore));
+      } catch (cause) {
+        if (saved) await saveEvidenceBlob(entry.id, saved.blob, entry);
+        throw cause;
+      }
+      setStore(nextStore);
+      setNotice("Evidence file removed from the project.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Evidence file could not be removed.");
+    }
+  }
+
+  function changeEvidenceLink(entry: HubEvidence, value: string) {
+    try {
+      const [targetType, targetId = ""] = value.split(":", 2);
+      const nextStore = updateEvidenceLink(store, entry.id, {
+        recordId: targetType === "record" ? targetId : "",
+        activityId: targetType === "activity" ? targetId : "",
+      }) as Store;
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextStore));
+      setStore(nextStore);
+      setError("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Evidence link could not be updated.");
+    }
+  }
+
+  function evidenceLinkValue(entry: HubEvidence) {
+    if (entry.recordId) return `record:${entry.recordId}`;
+    if (entry.activityId) return `activity:${entry.activityId}`;
+    return "";
+  }
+
+  function evidenceLinkLabel(entry: HubEvidence) {
+    const record = projectRecords.find((item) => item.id === entry.recordId);
+    if (record) return `Record: ${record.title}`;
+    const activity = projectActivities.find((item) => item.id === entry.activityId);
+    if (activity) return `Follow-up: ${activity.title}`;
+    return "Not linked";
+  }
+
+  function renderEvidenceReferences(entries: HubEvidence[]) {
+    if (!entries.length) return null;
+    return (
+      <div className="evidence-references">
+        <strong>Evidence:</strong>
+        {entries.map((entry) => (
+          <button className="evidence-reference" key={entry.id} type="button" onClick={() => downloadEvidence(entry)}>
+            {entry.fileName}
+          </button>
+        ))}
+      </div>
+    );
+  }
+
+  async function exportBackup() {
+    setError("");
+    setEvidenceBusy(true);
+    try {
+      const evidenceFiles = [];
+      for (const entry of store.evidence) {
+        const saved = await getEvidenceBlob(entry.id);
+        if (!saved || saved.fileName !== entry.fileName || saved.mimeType !== entry.mimeType || saved.size !== entry.size) {
+          throw new Error(`Backup stopped: “${entry.fileName}” is missing from browser storage.`);
+        }
+        evidenceFiles.push({
+          id: entry.id,
+          fileName: entry.fileName,
+          mimeType: entry.mimeType,
+          size: entry.size,
+          data: await blobToBase64(saved.blob),
+        });
+      }
+      const backup = { ...store, evidenceFiles };
+      validateEvidenceBackup(store, evidenceFiles);
+      const contents = JSON.stringify(backup, null, 2);
+      if (new TextEncoder().encode(contents).byteLength > MAX_BACKUP_BYTES) {
+        throw new Error("The complete backup exceeds 75 MB. Export fewer project files at a time by removing unneeded evidence first.");
+      }
+      downloadBlob(new Blob([contents], { type: "application/json" }), `conya-project-hub-backup-${new Date().toISOString().slice(0, 10)}.json`);
+      setNotice(`Backup exported with ${evidenceFiles.length} evidence file${evidenceFiles.length === 1 ? "" : "s"}.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The backup could not be created.");
+    } finally {
+      setEvidenceBusy(false);
+    }
   }
 
   async function importBackup(event: ChangeEvent<HTMLInputElement>) {
@@ -354,25 +642,62 @@ export default function Home() {
     if (!file) return;
     setError("");
     setNotice("");
+    setEvidenceBusy(true);
     try {
-      const parsed = JSON.parse(await file.text()) as Partial<Store>;
+      if (file.size > MAX_BACKUP_BYTES) throw new Error("Backup files are limited to 75 MB.");
+      const parsed = JSON.parse(await file.text()) as Partial<Store> & { evidenceFiles?: Array<Record<string, unknown>> };
       const restored = migrateStore(parsed) as Store;
+      const evidenceFiles = parsed.evidenceFiles ?? [];
+      validateEvidenceBackup(restored, evidenceFiles);
+      if (restored.evidence.length > MAX_EVIDENCE_FILES) throw new Error(`A project backup can contain up to ${MAX_EVIDENCE_FILES} evidence files.`);
+      let restoredBytes = 0;
+      const decodedFiles = [];
+      for (const entry of evidenceFiles) {
+        const decoded = await decodeBackupEvidenceFile(entry as Parameters<typeof decodeBackupEvidenceFile>[0]);
+        restoredBytes += decoded.size;
+        if (restoredBytes > MAX_LIBRARY_BYTES) {
+          throw new Error("The backup exceeds the 50 MB evidence library limit.");
+        }
+        decodedFiles.push(decoded);
+      }
+      const oldFiles = await Promise.all(store.evidence.map(async (entry) => {
+        const saved = await getEvidenceBlob(entry.id);
+        return saved ? { id: entry.id, fileName: entry.fileName, mimeType: entry.mimeType, size: entry.size, blob: saved.blob } : null;
+      }));
+      if (restored.evidence.length || store.evidence.length) {
+        await replaceEvidenceBlobs(decodedFiles);
+      }
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
+      } catch (cause) {
+        if (restored.evidence.length || store.evidence.length) {
+          try {
+            await replaceEvidenceBlobs(oldFiles.filter((entry): entry is NonNullable<typeof entry> => entry !== null));
+          } catch {
+            throw new Error("Backup metadata could not be saved, and previous file data could not be restored. Keep this backup file safe.");
+          }
+        }
+        throw cause;
+      }
       setStore(restored);
       setSelectedProjectId(restored.projects[0]?.id ?? "");
       setHydrated(true);
-      setNotice("Backup restored.");
-    } catch {
-      setError("The selected file is not a valid Conya backup.");
+      setNotice(`Backup restored with ${restored.evidence.length} evidence file${restored.evidence.length === 1 ? "" : "s"}.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The selected file is not a valid Conya backup.");
+    } finally {
+      setEvidenceBusy(false);
     }
   }
 
   return (
     <main className="shell">
       <header className="topbar">
-        <div className="brand">CONYA / PROJECT HUB</div>
-        <div>
-          <button className="button secondary" type="button" onClick={exportBackup}>Export backup</button>{" "}
-          <button className="button secondary" type="button" onClick={() => fileInputRef.current?.click()}>Import backup</button>
+        <div className="brand">conya<span className="brand-dot">.</span> <span className="tool-label">Project Hub</span></div>
+        <div className="topbar-actions">
+          <div className="theme-controls-slot" />
+          <button className="button secondary" type="button" disabled={!hydrated || evidenceBusy} onClick={exportBackup}>Download backup</button>
+          <button className="button secondary" type="button" disabled={!hydrated || evidenceBusy} onClick={() => fileInputRef.current?.click()}>Restore backup</button>
           <input
             ref={fileInputRef}
             type="file"
@@ -392,8 +717,12 @@ export default function Home() {
               <button
                 key={project.id}
                 type="button"
+                disabled={!hydrated || evidenceBusy}
                 className={`project-button ${project.id === selectedProjectId ? "active" : ""}`}
-                onClick={() => setSelectedProjectId(project.id)}
+                onClick={() => {
+                  setSelectedProjectId(project.id);
+                  setEvidenceLinkTarget("");
+                }}
                 aria-pressed={project.id === selectedProjectId}
               >
                 {project.name}
@@ -413,33 +742,36 @@ export default function Home() {
                     {selectedProject.location || "Location not set"} · {selectedProject.status}
                     {selectedProject.startDate ? ` · Started ${selectedProject.startDate}` : ""}
                   </p>
+                  <p className="muted">Keep project records, follow-ups, and selected source files together in this browser. Conya prepares work records only; it does not provide or arrange construction services. Have a qualified project professional review records before relying on them.</p>
                 </div>
                 <span className="badge">{projectRecords.length} saved records</span>
               </div>
 
               {notice && <div className="notice" role="status">{notice}</div>}
               {error && <div className="notice error" role="alert">{error}</div>}
+              {mediaWarning && <div className="notice error" role="alert">{mediaWarning}</div>}
+              {storageWarning && <div className="notice" role="status">{storageWarning}</div>}
 
               <div className="grid" aria-label="Project workflows">
                 <article className="card workflow-card">
                   <h3>Photo / daily report</h3>
                   <p className="muted">Review photos and field notes into a dated daily record.</p>
                   <div className="workflow-actions">
-                    <button className="link-button" type="button" disabled={!hydrated} onClick={() => openWorkflow(3000, selectedProject)}>Open workflow</button>
+                    <button className="link-button" type="button" disabled={!hydrated || evidenceBusy} onClick={() => openWorkflow(3000, selectedProject)}>Open workflow</button>
                   </div>
                 </article>
                 <article className="card workflow-card">
                   <h3>RFI / variation</h3>
                   <p className="muted">Draft a source-backed question or noncommittal variation response.</p>
                   <div className="workflow-actions">
-                    <button className="link-button" type="button" disabled={!hydrated} onClick={() => openWorkflow(3001, selectedProject)}>Open workflow</button>
+                    <button className="link-button" type="button" disabled={!hydrated || evidenceBusy} onClick={() => openWorkflow(3001, selectedProject)}>Open workflow</button>
                   </div>
                 </article>
                 <article className="card workflow-card">
                   <h3>Civil checklist</h3>
                   <p className="muted">Record item notes, evidence references, statuses, and follow-up.</p>
                   <div className="workflow-actions">
-                    <button className="link-button" type="button" disabled={!hydrated} onClick={() => openWorkflow(3002, selectedProject)}>Open workflow</button>
+                    <button className="link-button" type="button" disabled={!hydrated || evidenceBusy} onClick={() => openWorkflow(3002, selectedProject)}>Open workflow</button>
                   </div>
                 </article>
               </div>
@@ -457,7 +789,8 @@ export default function Home() {
                           </div>
                           <p>{record.summary}</p>
                           <small className="muted">{recordLabels[record.type]} · {formatDate(record.createdAt)}</small>
-                          <p><button className="button secondary" type="button" onClick={() => closeRecord(record)}>Mark complete</button></p>
+                          {renderEvidenceReferences(evidenceForRecord(store, record.id) as HubEvidence[])}
+                          <p><button className="button secondary" type="button" disabled={evidenceBusy} onClick={() => closeRecord(record)}>Mark complete</button></p>
                         </article>
                       ))}
                     </div>
@@ -504,8 +837,8 @@ export default function Home() {
                       <textarea value={activityNotes} onChange={(event) => setActivityNotes(event.target.value)} placeholder="Context or next step" />
                     </label>
                     <div className="workflow-actions">
-                      <button className="button" type="submit" disabled={!hydrated}>{editingActivityId ? "Save changes" : "Add to timeline"}</button>
-                      {editingActivityId && <button className="button secondary" type="button" onClick={resetActivityForm}>Cancel edit</button>}
+                      <button className="button" type="submit" disabled={!hydrated || evidenceBusy}>{editingActivityId ? "Save changes" : "Add to timeline"}</button>
+                      {editingActivityId && <button className="button secondary" type="button" disabled={evidenceBusy} onClick={resetActivityForm}>Cancel edit</button>}
                     </div>
                   </form>
                 </section>
@@ -532,7 +865,7 @@ export default function Home() {
                     <label>
                       <span><input type="checkbox" checked={recordOpen} onChange={(event) => setRecordOpen(event.target.checked)} /> Follow-up is open</span>
                     </label>
-                    <button className="button" type="submit" disabled={!hydrated}>Save to project history</button>
+                    <button className="button" type="submit" disabled={!hydrated || evidenceBusy}>Save to project history</button>
                   </form>
                 </section>
               </div>
@@ -568,6 +901,7 @@ export default function Home() {
                               </div>
                               <p className="muted">{recordLabels[record.type]} · {formatDate(record.createdAt)}</p>
                               <p>{record.summary}</p>
+                              {renderEvidenceReferences(evidenceForRecord(store, record.id) as HubEvidence[])}
                             </article>
                           </li>
                         );
@@ -590,14 +924,15 @@ export default function Home() {
                               {activity.owner ? ` · Owner: ${activity.owner}` : ""}
                             </p>
                             {activity.notes && <p>{activity.notes}</p>}
+                            {renderEvidenceReferences(evidenceForActivity(store, activity.id) as HubEvidence[])}
                             {source && (
                               <p className="source-link">Linked record: <strong>{source.title}</strong> ({recordLabels[source.type]})</p>
                             )}
                             <div className="workflow-actions">
-                              <button className="button secondary" type="button" onClick={() => editActivity(activity)}>Edit</button>
+                              <button className="button secondary" type="button" disabled={evidenceBusy} onClick={() => editActivity(activity)}>Edit</button>
                               {activity.status === "open"
-                                ? <button className="button secondary" type="button" onClick={() => changeActivityStatus(activity, "complete")}>Mark complete</button>
-                                : <button className="button secondary" type="button" onClick={() => changeActivityStatus(activity, "open")}>Reopen</button>}
+                                ? <button className="button secondary" type="button" disabled={evidenceBusy} onClick={() => changeActivityStatus(activity, "complete")}>Mark complete</button>
+                                : <button className="button secondary" type="button" disabled={evidenceBusy} onClick={() => changeActivityStatus(activity, "open")}>Reopen</button>}
                             </div>
                           </article>
                         </li>
@@ -606,6 +941,86 @@ export default function Home() {
                   </ol>
                 ) : (
                   <div className="empty">{projectTimeline.length ? "No timeline items match this filter." : "No timeline activity yet. Add milestones or follow-ups, or save reviewed workflow records."}</div>
+                )}
+              </section>
+
+              <section className="card" style={{ marginTop: 12 }}>
+                <h2>Project evidence</h2>
+                <p className="muted">
+                  Keep selected site photos and source files beside this project. Files are stored in this browser&apos;s IndexedDB, not uploaded or synced.
+                </p>
+                <form className="form evidence-upload" onSubmit={(event) => event.preventDefault()}>
+                  <label>
+                    Link this evidence to (optional)
+                    <select value={evidenceLinkTarget} onChange={(event) => setEvidenceLinkTarget(event.target.value)} disabled={evidenceBusy}>
+                      <option value="">No linked record or follow-up</option>
+                      {projectRecords.map((record) => (
+                        <option key={`record-${record.id}`} value={`record:${record.id}`}>
+                          {recordLabels[record.type]}: {record.title}
+                        </option>
+                      ))}
+                      {projectActivities.map((activity) => (
+                        <option key={`activity-${activity.id}`} value={`activity:${activity.id}`}>
+                          {activity.kind === "milestone" ? "Milestone" : "Follow-up"}: {activity.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    {evidenceBusy ? "Saving evidence…" : "Add photos, PDFs, or text files"}
+                    <input
+                      type="file"
+                      accept={EVIDENCE_ACCEPT}
+                      multiple
+                      disabled={!hydrated || evidenceBusy}
+                      onChange={uploadEvidence}
+                      aria-label="Add evidence files to this project"
+                    />
+                  </label>
+                  <p className="muted evidence-limits">
+                    JPEG, PNG, WebP, PDF, or UTF-8 text · {formatByteCount(MAX_EVIDENCE_FILE_BYTES)} max per file · {MAX_EVIDENCE_FILES} files · {formatByteCount(MAX_LIBRARY_BYTES)} total across the browser library.
+                    This project uses {formatByteCount(projectEvidenceBytes)} of the library.
+                    {storageUsage ? ` ${storageUsage}` : ""}
+                  </p>
+                </form>
+                {projectEvidence.length ? (
+                  <div className="record-list">
+                    {projectEvidence.map((entry) => (
+                      <article className="evidence-file" key={entry.id}>
+                        <div>
+                          <strong>{entry.fileName}</strong>
+                          <p className="muted">{formatByteCount(entry.size)} · {entry.mimeType} · Added {formatDate(entry.createdAt)}</p>
+                        </div>
+                        <label className="evidence-link-picker">
+                          Linked to
+                          <select
+                            aria-label={`Link ${entry.fileName} to a project record or follow-up`}
+                            value={evidenceLinkValue(entry)}
+                            onChange={(event) => changeEvidenceLink(entry, event.target.value)}
+                            disabled={evidenceBusy}
+                          >
+                            <option value="">{evidenceLinkLabel(entry) === "Not linked" ? "Not linked" : "No linked record or follow-up"}</option>
+                            {projectRecords.map((record) => (
+                              <option key={`evidence-record-${record.id}`} value={`record:${record.id}`}>
+                                Record: {record.title}
+                              </option>
+                            ))}
+                            {projectActivities.map((activity) => (
+                              <option key={`evidence-activity-${activity.id}`} value={`activity:${activity.id}`}>
+                                {activity.kind === "milestone" ? "Milestone" : "Follow-up"}: {activity.title}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <div className="workflow-actions">
+                          <button className="button secondary" type="button" onClick={() => downloadEvidence(entry)}>Download</button>
+                          <button className="button danger" type="button" onClick={() => removeEvidenceFile(entry)}>Remove</button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="empty">No evidence files yet. Add selected source files here to keep them available with this project.</div>
                 )}
               </section>
 
@@ -621,10 +1036,11 @@ export default function Home() {
                           <span className="muted">{recordLabels[record.type]} · {formatDate(record.createdAt)}</span>
                         </summary>
                         <p>{record.summary}</p>
+                        {renderEvidenceReferences(evidenceForRecord(store, record.id) as HubEvidence[])}
                         <span className={`badge ${record.open ? "open" : ""}`}>{record.open ? "Open" : "Closed"}</span>
                         {record.open
-                          ? <button className="button secondary" type="button" onClick={() => closeRecord(record)}>Mark complete</button>
-                          : <button className="button secondary" type="button" onClick={() => reopenRecord(record)}>Reopen</button>}
+                          ? <button className="button secondary" type="button" disabled={evidenceBusy} onClick={() => closeRecord(record)}>Mark complete</button>
+                          : <button className="button secondary" type="button" disabled={evidenceBusy} onClick={() => reopenRecord(record)}>Reopen</button>}
                       </details>
                     ))}
                   </div>
@@ -679,12 +1095,12 @@ export default function Home() {
                 End date
                 <input type="date" value={projectEnd} onChange={(event) => setProjectEnd(event.target.value)} />
               </label>
-              <button className="button" type="submit" disabled={!hydrated}>Create project</button>
+              <button className="button" type="submit" disabled={!hydrated || evidenceBusy}>Create project</button>
             </form>
           </section>
 
           <p className="muted" style={{ fontSize: 13 }}>
-            Data stays in this browser profile. Export a JSON backup for data safety. This hub does not upload or sync site records.
+            Project data stays in this browser profile. JSON backups include evidence file contents; keep the backup secure and off Git. Browser storage can still be cleared or limited by the browser.
           </p>
         </section>
       </div>

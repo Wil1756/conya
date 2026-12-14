@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeEvent, DragEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { mountThemeControls } from "../../../shared/theme-controls.mjs";
 
 type Severity = "low" | "medium" | "high" | "unassessed";
 type Defect = { description: string; severity: Severity; photoRefs: string[] };
@@ -123,6 +124,7 @@ function fileAsBase64(file: File) {
 }
 
 export default function Home() {
+  useEffect(() => mountThemeControls(), []);
   const inputRef = useRef<HTMLInputElement>(null);
   const photoUrls = useRef(new Set<string>());
   const [photos, setPhotos] = useState<Photo[]>([]);
@@ -307,41 +309,46 @@ export default function Home() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#" aria-label="Conya home">
+        <a className="brand" href="http://localhost:3003" aria-label="Open Conya Project Hub">
           <span className="brand-mark">C</span>
           <span>conya<span className="brand-period">.</span></span>
         </a>
-        <span className="phase-label">FIELD NOTE / PHASE 01</span>
-        <span className="draft-chip"><span className="status-dot" /> Private demo</span>
+        <span className="phase-label">Photo report</span>
+        <div className="topbar-actions">
+          <span className="draft-chip"><span className="status-dot" /> Local by default</span>
+          <div className="theme-controls-slot" />
+          <a className="hub-link" href="http://localhost:3003">Project Hub</a>
+        </div>
       </header>
 
       {projectName && (
-        <div role="status" style={{ background: "#edf7f2", borderBottom: "1px solid #b9d9c9", color: "#15533d", padding: "9px 24px", fontWeight: 700 }}>
+        <div className="project-context" role="status">
           Project context: {projectName}
         </div>
       )}
 
       <section className="intro">
-        <div className="eyebrow"><span className="eyebrow-line" /> SITE DOCUMENTATION</div>
+        <div className="eyebrow"><span className="eyebrow-line" /> DAILY SITE REPORT</div>
         <h1>From the field.<br /><span>Ready for the record.</span></h1>
-        <p>Bring together the day&apos;s photos and rough notes. Shape them into a clear report your team can review and make their own.</p>
-        <div className="intro-meta"><span>01 — CAPTURE</span><i /> <span>02 — REVIEW</span><i /> <span>03 — EXPORT</span></div>
+        <p>Turn site photos and notes into a clear daily report that you can check, edit, and keep with the project.</p>
+        <div className="intro-meta"><span>01 — ADD NOTES</span><i /> <span>02 — REVIEW</span><i /> <span>03 — SAVE OR DOWNLOAD</span></div>
       </section>
+      <p className="workflow-help">For a project-linked report, choose a project in Project Hub and open this tool there. Add the date, work area, known observations, and photos; prepare the report, then check every detail. Conya prepares work records only; have a qualified site professional review the report before use.</p>
 
       <div className="workspace">
         <form className="capture-panel" onSubmit={generateReport}>
           <div className="panel-heading">
-            <div><span className="step-number">01</span><h2>Capture the day</h2></div>
-            <span className="required-note">Add a note or photo</span>
+            <div><span className="step-number">01</span><h2>Add site details</h2></div>
+            <span className="required-note">Add a note or photo to continue</span>
           </div>
 
           <div className="field-grid">
             <label className="field">
-              <span>Report date</span>
+              <span>Date of work</span>
               <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
             </label>
             <label className="field">
-              <span>Site / location <small>Optional</small></span>
+              <span>Work area or location <small>Optional</small></span>
               <input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="e.g. North retaining wall" maxLength={120} />
             </label>
           </div>
@@ -350,7 +357,7 @@ export default function Home() {
             <input value={weather} onChange={(event) => setWeather(event.target.value)} placeholder="e.g. Overcast, light rain" maxLength={120} />
           </label>
 
-          <div className="section-rule"><span>PHOTOS</span><span>{photos.length} / {MAX_PHOTOS}</span></div>
+          <div className="section-rule"><span>SITE PHOTOS</span><span>{photos.length} / {MAX_PHOTOS}</span></div>
           <div
             className={`drop-zone${dragging ? " is-dragging" : ""}`}
             onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
@@ -402,7 +409,7 @@ export default function Home() {
           <button type="submit" className="generate-button" disabled={busy}>
             {busy ? <><span className="spinner" /> Preparing report…</> : <>Generate report <span aria-hidden="true">↗</span></>}
           </button>
-          <p className="form-footnote">Nothing is saved. Generated content is a draft; review before sharing.</p>
+          <p className="form-footnote">This page keeps work in the current browser session. Export it or choose Save to Project Hub; have a qualified site professional review it first.</p>
         </form>
 
         <section className="report-panel" aria-live="polite">
@@ -415,7 +422,7 @@ export default function Home() {
               <div className="paper-illustration" aria-hidden="true"><span /><span /><span /><i /></div>
               <strong>Your report will take shape here.</strong>
               <p>After generating, review and edit each detail before exporting a clean Markdown draft.</p>
-              <div className="empty-footer"><span>NO AUTO-SAVING</span><span>HUMAN REVIEW REQUIRED</span></div>
+              <div className="empty-footer"><span>SAVE TO HUB OR DOWNLOAD</span><span>QUALIFIED REVIEW REQUIRED</span></div>
             </div>
           ) : (
             <div className="report-editor">
@@ -457,7 +464,7 @@ export default function Home() {
           )}
         </section>
       </div>
-      <footer className="site-footer"><span>CONYA <i>·</i> FIELD WORKFLOW DEMO</span><span>BUILT FOR THE PEOPLE WHO BUILD THINGS.</span></footer>
+      <footer className="site-footer"><span>CONYA <i>·</i> PHOTO REPORT</span><span>DRAFT WORK RECORD · QUALIFIED HUMAN REVIEW REQUIRED</span></footer>
     </main>
   );
 }

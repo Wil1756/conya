@@ -1,10 +1,10 @@
 # Conya Project Hub
 
-The Phase 5 Project Hub is a focused project workspace for civil/site supervisors. It stores projects and reviewed workflow records in this browser only, with export/import backup.
+The Project Hub is a browser-local civil/site-supervisor workspace for project records, follow-ups, and selected source evidence. It is an original, focused workflow tool; it does not upload, sync, authenticate, interpret files, or provide OCR.
 
 ## Run locally
 
-Start the hub on port 3003:
+Start the Hub on port 3003:
 
 ```sh
 npm install
@@ -12,6 +12,8 @@ npm run dev -- --port 3003
 ```
 
 Open `http://localhost:3003`.
+
+The Hub and three demos share a light/dark theme toggle. With no saved choice, the page follows the device preference; an explicit choice is saved in browser storage. Use **Color guide** in the header to review the accent and status meanings.
 
 Run the existing demos separately when needed:
 
@@ -26,14 +28,18 @@ cd ../rfi-drafter && npm run dev -- --port 3001
 cd ../checklist && npm run dev -- --port 3002
 ```
 
-The Hub links these tools to `localhost` on those ports. It intentionally does not import images or source documents: retain original files separately. After reviewing a result in a demo, save a concise record in the Hub.
+The Hub opens these tools with the selected project context. Their schema-validated `postMessage` record saves remain limited to the configured localhost ports and existing project IDs. Review the result in its workflow, save it to the Hub, then add selected evidence files from the Hub's **Project evidence** section. Files can be associated with that saved record or a project milestone/follow-up. A linked file reference is shown on the relevant record or timeline item.
 
-Open each demo with **Open workflow** in the Hub. The demo sends a schema-validated `postMessage` result only to `http://localhost:3003`; the Hub accepts replies only from `http://localhost:3000`, `:3001`, or `:3002`, and only for an existing project ID. Use **Save to Project Hub** after review. If popups, the opener relationship, or local ports are unavailable, use the demo's Markdown export and the Hub's JSON backup/import fallback.
+## Evidence library and storage
 
-## Storage and backup
+Select JPEG, PNG, WebP, PDF, or UTF-8 `.txt` files in the Hub. Content headers/encoding, extension, size, and filename are checked before saving. Limits are 10 MB per file, 200 files, and 50 MB total across the browser's evidence library. File bytes are stored as binary `ArrayBuffer` records in browser IndexedDB; project, record, timeline, and file-index metadata stay in local storage. The UI displays the browser's reported storage usage when the browser provides it and warns when reported usage is high.
 
-Project, record, timeline activity, and source-link metadata use `localStorage` under the key `conya-project-hub-v1`. Phase 5 (`v1`) stores migrate to the current schema while retaining their projects and records. Data is not sent to a server, cloud service, model, or analytics system. Browser-local data can be lost if site data is cleared or a browser profile/device changes.
+The files are available offline in the same browser profile. They are not uploaded or synchronized, but browser data can be cleared, quota-limited, or removed by the browser or device. IndexedDB is not a guaranteed archival system; keep a complete export in an approved local location.
 
-Add milestones and follow-up actions with optional due dates, owners, notes, and links to saved records. The timeline combines these items with daily reports, RFI/variation drafts, and checklists. Dates and completion status are user-managed; overdue indicators are based on the browser's local calendar date.
+## Migration and backup
 
-Use **Export backup** to download the full project, record, and timeline store as JSON. Use **Import backup** to restore a Phase 5 or current backup. Import replaces the current browser store; export first if data may need to be retained.
+Phase 5 (`v1`) and Phase 6 (`v2`) Hub data migrate to the current schema while preserving existing projects, records, and timeline items. Migration does not discard v3 evidence metadata. If file bytes are missing, the Hub reports the missing items rather than treating the metadata as a complete file.
+
+**Export backup** produces JSON containing all project data and the selected files' binary contents (base64). **Import backup** restores both the metadata and file bytes for offline use and replaces the current Hub data. Imports support older v1/v2 backups that contain no evidence files. Complete backups are limited to 75 MB; the library's 50 MB content cap keeps ordinary complete exports within that bound, though JSON encoding adds overhead. Protect backup files because they contain original source material.
+
+No hosted storage, server, sync, account, analytics, paid service, OCR, or image interpretation is used.

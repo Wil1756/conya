@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import { mountThemeControls } from "../../../shared/theme-controls.mjs";
 
 type Status = "not-checked" | "suggested-complete" | "verified-complete" | "needs-action";
 type PhotoEvidence = { id: string; file: File; preview: string };
@@ -192,6 +193,7 @@ function downloadMarkdown(input: {
 }
 
 export default function Home() {
+  useEffect(() => mountThemeControls(), []);
   const [checklistId, setChecklistId] = useState<ChecklistId>("concrete-pour");
   const [checklists, setChecklists] = useState<Record<ChecklistId, ChecklistItem[]>>(() => ({
     "concrete-pour": makeItems(CHECKLISTS[0].items),
@@ -377,26 +379,31 @@ export default function Home() {
   return (
     <main className="shell">
       <header className="topbar">
-        <a className="brand" href="#" aria-label="Conya home">conya<b>.</b></a>
-        <span className="private">Phase 3 · Local checklist demo</span>
+        <a className="brand" href="http://localhost:3003" aria-label="Open Conya Project Hub">conya<b>.</b></a>
+        <span className="tool-label">Site inspection checklist</span>
+        <div className="topbar-actions">
+          <div className="theme-controls-slot" />
+          <a className="hub-link" href="http://localhost:3003">Project Hub</a>
+        </div>
       </header>
 
       {projectName && (
-        <div role="status" style={{ background: "#edf7f2", borderBottom: "1px solid #b9d9c9", color: "#15533d", padding: "9px 24px", fontWeight: 700 }}>
+        <div className="project-context" role="status">
           Project context: {projectName}
         </div>
       )}
 
       <section className="hero">
-        <div className="eyebrow">SITE RECORDS / PHASE 03</div>
-        <h1>Make the next check<br /><em>clear and traceable.</em></h1>
-        <p>Use a practical civil checklist, attach local photo evidence and notes to each item, and prepare a reviewable status summary. Note suggestions are transparent rules—not image analysis or a compliance decision.</p>
+        <div className="eyebrow">PROJECT CHECKS &amp; FOLLOW-UP</div>
+        <h1>Walk the site.<br /><em>Record what needs action.</em></h1>
+        <p>Use this editable checklist to note what you checked, what needs attention, and who should follow up. It helps organise observations; it does not certify compliance or replace the approved inspection plan.</p>
+        <p className="workflow-help">For a project-linked checklist, select a project in Project Hub and open this tool there. Then mark each item and add a plain-language note. Conya prepares work records only; a qualified project professional must review them before they are relied on.</p>
       </section>
 
       <div className="workspace">
         <section className="panel" aria-labelledby="checklist-heading">
           <div className="panel-heading">
-            <h2 id="checklist-heading"><span className="step">01</span>Checklist &amp; evidence</h2>
+            <h2 id="checklist-heading"><span className="step">01</span>Checklist and evidence</h2>
           </div>
           <label className="field">
             <span>Checklist type</span>
@@ -443,7 +450,7 @@ export default function Home() {
                   <h3>{item.title}</h3>
                 </div>
                 <label className="field">
-                  <span>Evidence notes</span>
+                  <span>What did you observe or check?</span>
                   <textarea rows={2} value={item.notes} onChange={(event) => updateNote(item.id, event.target.value)} placeholder="Record what was observed, measured, or checked. Keep conclusions explicit." />
                 </label>
                 <div className="status-row">
@@ -458,7 +465,7 @@ export default function Home() {
                 <p className="status-detail">{statusDetail(item)}</p>
                 {item.feedback && <p className="feedback" role="status">{item.feedback}</p>}
                 <div className="evidence-heading">
-                  <span className="label">Photo evidence</span>
+                  <span className="label">Photos to support this item</span>
                   <label className="photo-picker">
                     Add photos
                     <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => onPhotosSelected(item.id, event)} />
@@ -526,7 +533,7 @@ export default function Home() {
           </button>
           {projectId && (
             <button type="button" className="button full" onClick={saveToProjectHub}>
-              Save to Project Hub
+              Save checklist record to Project Hub
             </button>
           )}
           {saveStatus && <p className="export-note" role="status">{saveStatus}</p>}
@@ -535,8 +542,8 @@ export default function Home() {
       </div>
 
       <footer className="footer">
-        <span>CONYA · CIVIL SITE RECORDS</span>
-        <span>Local browser demo · No account, API key, or external service</span>
+        <span>CONYA · LOCAL PROJECT WORKFLOW</span>
+        <span>DRAFT WORK RECORD · QUALIFIED HUMAN REVIEW REQUIRED</span>
       </footer>
     </main>
   );

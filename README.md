@@ -6,7 +6,7 @@ Conya is a set of small, human-reviewed tools for civil and construction site te
 
 | When | Demo | Use it for | Keep / hand off |
 | --- | --- | --- | --- |
-| During the shift or at end of day | [Photo Report](demo/photo-report) | Add rough notes and photo filenames; review the structured daily report and defect list. | Export the reviewed Markdown draft and retain the original photos separately. |
+| During the shift or at end of day | [Photo Report](demo/photo-report) | Add rough notes and photo filenames; review the structured daily report and defect list. | Save the reviewed record to the Hub, then attach any selected source photos there if useful. |
 | Before or after a defined inspection | [Civil Checklist](demo/checklist) | Choose a concrete, excavation, health and safety, or QA checklist; record item notes and local photo evidence; set statuses yourself. | Export the checklist summary; follow up on items still needing review/action. |
 | When a site issue needs a formal question or response | [RFI and Variation Drafter](demo/rfi-drafter) | Load a selectable-text PDF or text instruction, check source excerpts/pages, and prepare an editable RFI or variation-response draft. | Export the draft and have an authorised person verify facts, references, contract terms, and approval before issue. |
 | At the end of the week | [Weekly report routine](docs/weekly-report.md) | Put manually exported Markdown reports/checklists in a local folder and combine them into a dated weekly summary. | Review the generated summary and open actions; it does not collect browser state or decide whether actions are closed. |
@@ -49,9 +49,9 @@ See the deployment steps, caveats, and official links in [docs/free-stack.md](do
 - [Phase 2 case study: RFI and Variation Drafts](docs/case-studies/phase-2-rfi-drafts.md)
 - [Phase 3 case study: Civil Checklist](docs/case-studies/phase-3-checklist.md)
 
-## Phase 6 Project Hub timeline
+## Phase 7 Project evidence library
 
-The [Project Hub](demo/project-hub) is a browser-local civil project workspace with project metadata, saved records, a chronological timeline, and editable milestones and follow-up actions. Actions can carry a due date, owner, notes, and a link to a saved project record; supervisors manage status themselves. It links the existing Photo Report, RFI/Variation Drafter, and Civil Checklist demos and carries the selected project name into each workflow.
+The [Project Hub](demo/project-hub) is a browser-local civil project workspace with project metadata, saved records, a chronological timeline, milestones, follow-up actions, and a project evidence library. Keep selected site photos and source PDFs or UTF-8 text files in the browser, link them to a saved report/RFI/variation/checklist or follow-up, and retrieve them later. The existing demos remain separate workflows; files are added to the Hub only when a user explicitly selects them.
 
 Start it with:
 
@@ -61,6 +61,8 @@ npm install
 npm run dev -- --port 3003
 ```
 
-Open [http://localhost:3003](http://localhost:3003). Hub projects, records, timeline items, and links remain in browser local storage. Existing Phase 5 (`v1`) browser data is migrated in place to the timeline-capable store while preserving its projects and records. Export/import JSON backups remain supported. The Hub does not upload or synchronize records. Save a concise reviewed result from an existing demo into the Hub manually; source PDFs and original images remain in their separate demo sessions or approved local file storage.
+Open [http://localhost:3003](http://localhost:3003). Project and evidence metadata remain in browser local storage; file bytes use IndexedDB. Existing Phase 5 (`v1`) and Phase 6 (`v2`) data migrate in place to the current store while preserving projects, records, and timeline items. A backup includes the selected files as base64 data in JSON and restores them offline; backups are limited to 75 MB, and the evidence library is limited to 50 MB total, 10 MB per file, and 200 files. Only JPEG, PNG, WebP, PDF, and UTF-8 text files are accepted. Browser storage may be cleared, quota-limited, or unavailable, so keep an exported backup in an approved local location. The Hub does not upload, sync, authenticate, or interpret photos/files. It does not include OCR.
+
+All four apps share a warm-neutral, Uganda-inspired color system and a light/dark toggle. The initial theme follows the device preference; choosing light or dark saves that choice in the browser. The in-app **Color guide** explains the accent and status meanings. These tools prepare drafts and work records for qualified human review; Conya does not provide or arrange construction services.
 
 The existing GitHub Copilot issue automation is paused. It only triggers on issues a maintainer manually labels; this Phase 4 workflow does not enable or run it.

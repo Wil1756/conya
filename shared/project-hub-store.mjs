@@ -1,3 +1,5 @@
+import { evidenceMimeType, MAX_EVIDENCE_FILE_BYTES, MAX_EVIDENCE_FILES, MAX_LIBRARY_BYTES } from "./project-hub-evidence.mjs";
+
 export function createProjectId() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -5,10 +7,11 @@ export function createProjectId() {
 
 export function createStore(initial = {}) {
   return {
-    version: 2,
+    version: 3,
     projects: Array.isArray(initial.projects) ? initial.projects : [],
     records: Array.isArray(initial.records) ? initial.records : [],
     activities: Array.isArray(initial.activities) ? initial.activities : [],
+    evidence: Array.isArray(initial.evidence) ? initial.evidence : [],
   };
 }
 
@@ -19,18 +22,174 @@ export function migrateStore(value) {
   if (!Array.isArray(value.projects) || !Array.isArray(value.records)) {
     throw new Error("Invalid project Hub data.");
   }
-  if (value.version !== 1 && value.version !== 2) {
+  if (value.version !== 1 && value.version !== 2 && value.version !== 3) {
     throw new Error("Unsupported project Hub data version.");
   }
   if (value.version === 2 && !Array.isArray(value.activities)) {
     throw new Error("Invalid project Hub activities.");
   }
-  return {
-    version: 2,
+  if (value.version === 3 && (!Array.isArray(value.activities) || !Array.isArray(value.evidence))) {
+    throw new Error("Invalid project Hub evidence data.");
+  }
+  const store = {
+    version: 3,
     projects: value.projects,
     records: value.records,
-    activities: value.version === 2 ? value.activities : [],
+    activities: value.version === 1 ? [] : value.activities,
+    evidence: value.version === 3 ? value.evidence : [],
   };
+  validateEvidenceLinks(store);
+  return store;
+}
+
+function validateEvidenceLinks(store) {
+  if (store.evidence.length > MAX_EVIDENCE_FILES) throw new Error("The evidence library contains too many files.");
+  const ids = new Set();
+  let totalBytes = 0;
+  for (const entry of store.evidence) {
+    if (
+      !entry ||
+      typeof entry !== "object" ||
+      typeof entry.id !== "string" ||
+      !entry.id ||
+      ids.has(entry.id) ||
+      typeof entry.projectId !== "string" ||
+      typeof entry.fileName !== "string" ||
+      typeof entry.mimeType !== "string" ||
+      !Number.isSafeInteger(entry.size) ||
+      entry.size < 1 ||
+      entry.size > MAX_EVIDENCE_FILE_BYTES ||
+      typeof entry.createdAt !== "string"
+    ) {
+      throw new Error("Invalid project Hub evidence entry.");
+    }
+    evidenceMimeType(entry.fileName, entry.mimeType);
+    if (/[/\\\u0000-\u001f]/.test(entry.fileName) || entry.fileName.length > 255) {
+      throw new Error("Invalid project Hub evidence file name.");
+    }
+    ids.add(entry.id);
+    totalBytes += entry.size;
+    if (totalBytes > MAX_LIBRARY_BYTES) throw new Error("The evidence library exceeds its storage limit.");
+    if (!getProject(store, entry.projectId)) throw new Error("Evidence must belong to an existing project.");
+    const recordId = typeof entry.recordId === "string" ? entry.recordId : "";
+    const activityId = typeof entry.activityId === "string" ? entry.activityId : "";
+    if (recordId && activityId) throw new Error("Evidence can link to one record or follow-up, not both.");
+    if (recordId) {
+      const record = store.records.find((item) => item.id === recordId);
+      if (!record || record.projectId !== entry.projectId) throw new Error("Linked record must belong to the evidence project.");
+    }
+    if (activityId) {
+      const activity = store.activities.find((item) => item.id === activityId);
+      if (!activity || activity.projectId !== entry.projectId) throw new Error("Linked follow-up must belong to the evidence project.");
+    }
+  }
+}
+
+export function addEvidence(store, input) {
+  if (!getProject(store, input.projectId)) throw new Error("Project was not found.");
+  if (
+    typeof input.fileName !== "string" ||
+    !input.fileName.trim() ||
+    input.fileName.trim().length > 255 ||
+    /[/\\\u0000-\u001f]/.test(input.fileName)
+  ) {
+    throw new Error("Evidence file name is invalid.");
+  }
+  const mimeType = evidenceMimeType(input.fileName, input.mimeType);
+  if (!Number.isSafeInteger(input.size) || input.size < 1 || input.size > MAX_EVIDENCE_FILE_BYTES) {
+    throw new Error("Evidence file size is invalid or exceeds the per-file limit.");
+  }
+  if (store.evidence.length >= MAX_EVIDENCE_FILES) throw new Error("The evidence library has reached its file limit.");
+  if (store.evidence.reduce((total, entry) => total + entry.size, 0) + input.size > MAX_LIBRARY_BYTES) {
+    throw new Error("The evidence library has reached its storage limit.");
+  }
+  const recordId = input.recordId?.trim() ?? "";
+  const activityId = input.activityId?.trim() ?? "";
+  if (recordId && activityId) throw new Error("Choose one linked record or follow-up.");
+  if (recordId) {
+    const record = store.records.find((item) => item.id === recordId);
+    if (!record || record.projectId !== input.projectId) throw new Error("Linked record must belong to this project.");
+  }
+  if (activityId) {
+    const activity = store.activities.find((item) => item.id === activityId);
+    if (!activity || activity.projectId !== input.projectId) throw new Error("Linked follow-up must belong to this project.");
+  }
+  const evidence = {
+    id: input.id?.trim() || createProjectId(),
+    projectId: input.projectId,
+    recordId,
+    activityId,
+    fileName: input.fileName.trim(),
+    mimeType,
+    size: input.size,
+    createdAt: new Date().toISOString(),
+  };
+  if (store.evidence.some((entry) => entry.id === evidence.id)) {
+    throw new Error("Evidence identifier already exists.");
+  }
+  return {
+    store: { ...store, evidence: [evidence, ...store.evidence] },
+    evidence,
+  };
+}
+
+export function updateEvidenceLink(store, evidenceId, input) {
+  const current = store.evidence.find((item) => item.id === evidenceId);
+  if (!current) throw new Error("Evidence file was not found.");
+  const recordId = input.recordId?.trim() ?? "";
+  const activityId = input.activityId?.trim() ?? "";
+  if (recordId && activityId) throw new Error("Choose one linked record or follow-up.");
+  if (recordId) {
+    const record = store.records.find((item) => item.id === recordId);
+    if (!record || record.projectId !== current.projectId) throw new Error("Linked record must belong to this project.");
+  }
+  if (activityId) {
+    const activity = store.activities.find((item) => item.id === activityId);
+    if (!activity || activity.projectId !== current.projectId) throw new Error("Linked follow-up must belong to this project.");
+  }
+  const evidence = store.evidence.map((item) =>
+    item.id === evidenceId ? { ...item, recordId, activityId, updatedAt: new Date().toISOString() } : item,
+  );
+  return { ...store, evidence };
+}
+
+export function removeEvidence(store, evidenceId) {
+  return { ...store, evidence: store.evidence.filter((entry) => entry.id !== evidenceId) };
+}
+
+export function evidenceForProject(store, projectId) {
+  return store.evidence
+    .filter((entry) => entry.projectId === projectId)
+    .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+}
+
+export function evidenceForRecord(store, recordId) {
+  return store.evidence.filter((entry) => entry.recordId === recordId);
+}
+
+export function evidenceForActivity(store, activityId) {
+  return store.evidence.filter((entry) => entry.activityId === activityId);
+}
+
+export function evidenceByteCount(store, projectId) {
+  return evidenceForProject(store, projectId).reduce((total, entry) => total + entry.size, 0);
+}
+
+export function validateEvidenceBackup(store, files) {
+  if (!Array.isArray(files)) throw new Error("Backup evidence files are missing.");
+  const expected = new Map(store.evidence.map((entry) => [entry.id, entry]));
+  if (files.length !== expected.size) throw new Error("Backup evidence file count does not match its index.");
+  const seen = new Set();
+  for (const file of files) {
+    const entry = expected.get(file?.id);
+    if (!entry || seen.has(file.id) || typeof file.data !== "string") {
+      throw new Error("Backup contains an invalid evidence file.");
+    }
+    seen.add(file.id);
+    if (file.fileName !== entry.fileName || file.mimeType !== entry.mimeType || file.size !== entry.size) {
+      throw new Error("Backup evidence metadata does not match its index.");
+    }
+  }
 }
 
 export function getProject(store, projectId) {

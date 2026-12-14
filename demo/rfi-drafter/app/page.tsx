@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
+import { mountThemeControls } from "../../../shared/theme-controls.mjs";
 
 type DraftKind = "rfi" | "variation";
 type SourcePage = { page: number; text: string };
@@ -148,6 +149,7 @@ function downloadMarkdown(draft: Draft) {
 }
 
 export default function Home() {
+  useEffect(() => mountThemeControls(), []);
   const [kind, setKind] = useState<DraftKind>("rfi");
   const [document, setDocument] = useState<SourceDocument | null>(null);
   const [selectedPages, setSelectedPages] = useState<number[]>([]);
@@ -271,27 +273,32 @@ export default function Home() {
   return (
     <main className="shell">
       <header className="topbar">
-        <a className="brand" href="#" aria-label="Conya home">conya<b>.</b></a>
-        <span className="private">Phase 2 · Local document demo</span>
+        <a className="brand" href="http://localhost:3003" aria-label="Open Conya Project Hub">conya<b>.</b></a>
+        <span className="tool-label">RFI and variation drafts</span>
+        <div className="topbar-actions">
+          <div className="theme-controls-slot" />
+          <a className="hub-link" href="http://localhost:3003">Project Hub</a>
+        </div>
       </header>
 
       {projectName && (
-        <div role="status" style={{ background: "#edf7f2", borderBottom: "1px solid #b9d9c9", color: "#15533d", padding: "9px 24px", fontWeight: 700 }}>
+        <div className="project-context" role="status">
           Project context: {projectName}
         </div>
       )}
 
       <section className="hero">
-        <div className="eyebrow">SITE PAPERWORK / PHASE 02</div>
+        <div className="eyebrow">PROJECT QUESTIONS &amp; VARIATIONS</div>
         <h1>Turn a drawing into<br /><em>a clearer next question.</em></h1>
-        <p>Bring a project document and the issue from site together. Conya extracts readable PDF text, points to source pages, and prepares an editable RFI or variation-response draft for your team.</p>
+        <p>Bring a project document and a known site issue together. Prepare an editable question or variation-response draft with the source pages shown for review.</p>
+        <p className="workflow-help">For a project-linked draft, select a project in Project Hub and open this tool there. Choose a readable PDF or text file, check the suggested source pages, and add only known project facts. Conya prepares drafts only; have a qualified project professional review every draft before issue.</p>
       </section>
 
       <div className="workspace">
         <section className="panel" aria-labelledby="source-heading">
-          <div className="panel-heading"><h2 id="source-heading"><span className="step">01</span>Source &amp; context</h2></div>
+          <div className="panel-heading"><h2 id="source-heading"><span className="step">01</span>Project document and site context</h2></div>
           <div className="segmented" role="group" aria-label="Draft type">
-            <button type="button" aria-pressed={kind === "rfi"} onClick={() => changeKind("rfi")}>RFI draft</button>
+            <button type="button" aria-pressed={kind === "rfi"} onClick={() => changeKind("rfi")}>Request for information (RFI)</button>
             <button type="button" aria-pressed={kind === "variation"} onClick={() => changeKind("variation")}>Variation response</button>
           </div>
           <label className="upload">
@@ -306,11 +313,11 @@ export default function Home() {
           {document && (
             <>
               <label className="field">
-                <span>Draft subject</span>
+                <span>Short subject</span>
                 <input value={subject} onChange={(event) => setSubject(event.target.value)} maxLength={100} placeholder="Short, descriptive subject" />
               </label>
               <label className="field">
-                <span>{kind === "rfi" ? "What is happening on site?" : "What was submitted or instructed?"}</span>
+                <span>{kind === "rfi" ? "What is happening on site?" : "What changed or was submitted?"}</span>
                 <textarea value={issue} onChange={(event) => setIssue(event.target.value)} maxLength={MAX_CONTEXT_CHARS} rows={3} placeholder="Enter only known project facts; the draft will not verify them." />
               </label>
               {kind === "rfi" ? (
@@ -320,12 +327,12 @@ export default function Home() {
                 </label>
               ) : (
                 <label className="field">
-                  <span>Response points to include <small>Optional; no entitlement or valuation is inferred</small></span>
+                  <span>What should the reviewer consider? <small>Optional; no entitlement or value is inferred</small></span>
                   <textarea value={responsePoints} onChange={(event) => setResponsePoints(event.target.value)} maxLength={MAX_CONTEXT_CHARS} rows={3} placeholder="Enter the authorised response points for the reviewer to check." />
                 </label>
               )}
               <div className="field">
-                <span className="label">Source pages <small>Relevant pages are suggested; confirm or change the selection.</small></span>
+                <span className="label">Pages to refer to <small>Suggested pages need your confirmation.</small></span>
                 <div className="page-list">
                   {document.pages.map((page) => (
                     <div className="page-item" key={page.page}>
@@ -338,8 +345,8 @@ export default function Home() {
             </>
           )}
           {error && <p className="error" role="alert">{error}</p>}
-          <button type="button" className="button full" onClick={generate} disabled={busy || !document}>Prepare draft</button>
-          <p className="hint">Files and extracted text stay in this browser session; nothing is uploaded or saved. Draft text uses templates, not AI.</p>
+          <button type="button" className="button full" onClick={generate} disabled={busy || !document}>Prepare review draft</button>
+          <p className="hint">Your source file and extracted text stay in this browser session and are not saved here. Add the original to the Project Hub if you want to keep it. No OCR or AI is used.</p>
         </section>
 
         <section className="panel" aria-labelledby="draft-heading" aria-live="polite">
@@ -352,7 +359,7 @@ export default function Home() {
               <div className="editor-header">
                 <div><span className="eyebrow">02 / REVIEW &amp; EDIT</span><h2 id="draft-heading">{draft.kind === "rfi" ? "RFI draft" : "Variation response draft"}</h2></div>
                 <div className="editor-actions">
-                  {projectId && <button type="button" className="button secondary" onClick={saveToProjectHub}>Save to Project Hub</button>}
+                  {projectId && <button type="button" className="button secondary" onClick={saveToProjectHub}>Save reviewed record to Project Hub</button>}
                   <button type="button" className="button secondary" onClick={() => downloadMarkdown(draft)}>Export .md</button>
                 </div>
               </div>
@@ -390,7 +397,7 @@ export default function Home() {
           )}
         </section>
       </div>
-      <footer className="footer"><span>CONYA · CIVIL SITE WORKFLOW DEMO</span><span>CHECK THE SOURCE. REVIEW BEFORE ISSUE.</span></footer>
+      <footer className="footer"><span>CONYA · LOCAL PROJECT WORKFLOW</span><span>DRAFT WORK RECORD · QUALIFIED HUMAN REVIEW REQUIRED</span></footer>
     </main>
   );
 }
