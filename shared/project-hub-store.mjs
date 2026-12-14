@@ -5,9 +5,31 @@ export function createProjectId() {
 
 export function createStore(initial = {}) {
   return {
-    version: 1,
+    version: 2,
     projects: Array.isArray(initial.projects) ? initial.projects : [],
     records: Array.isArray(initial.records) ? initial.records : [],
+    activities: Array.isArray(initial.activities) ? initial.activities : [],
+  };
+}
+
+export function migrateStore(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Invalid project Hub data.");
+  }
+  if (!Array.isArray(value.projects) || !Array.isArray(value.records)) {
+    throw new Error("Invalid project Hub data.");
+  }
+  if (value.version !== 1 && value.version !== 2) {
+    throw new Error("Unsupported project Hub data version.");
+  }
+  if (value.version === 2 && !Array.isArray(value.activities)) {
+    throw new Error("Invalid project Hub activities.");
+  }
+  return {
+    version: 2,
+    projects: value.projects,
+    records: value.records,
+    activities: value.version === 2 ? value.activities : [],
   };
 }
 
@@ -48,10 +70,108 @@ export function updateRecord(store, recordId, patch) {
   return { ...store, records };
 }
 
+export function addActivity(store, input) {
+  if (!getProject(store, input.projectId)) throw new Error("Project was not found.");
+  if (typeof input.title !== "string" || !input.title.trim() || input.title.trim().length > 200) {
+    throw new Error("Activity title must be 1–200 characters.");
+  }
+  if (input.kind !== "milestone" && input.kind !== "action") {
+    throw new Error("Activity type is not allowed.");
+  }
+  const dueDate = input.dueDate?.trim() ?? "";
+  if (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) throw new Error("Due date must be a calendar date.");
+  const recordId = input.recordId?.trim() ?? "";
+  if (recordId) {
+    const source = store.records.find((record) => record.id === recordId);
+    if (!source || source.projectId !== input.projectId) {
+      throw new Error("Linked record must belong to this project.");
+    }
+  }
+  const activity = {
+    id: createProjectId(),
+    projectId: input.projectId,
+    kind: input.kind,
+    title: input.title.trim(),
+    dueDate,
+    status: input.status === "complete" ? "complete" : "open",
+    owner: input.owner?.trim() ?? "",
+    notes: input.notes?.trim() ?? "",
+    recordId,
+    createdAt: new Date().toISOString(),
+  };
+  return { store: { ...store, activities: [activity, ...store.activities] }, activity };
+}
+
+export function updateActivity(store, activityId, patch) {
+  const current = store.activities.find((activity) => activity.id === activityId);
+  if (!current) return store;
+  const next = { ...current, ...patch };
+  if (typeof next.title !== "string" || !next.title.trim() || next.title.trim().length > 200) {
+    throw new Error("Activity title must be 1–200 characters.");
+  }
+  if (next.kind !== "milestone" && next.kind !== "action") throw new Error("Activity type is not allowed.");
+  if (next.status !== "open" && next.status !== "complete") throw new Error("Activity status is not allowed.");
+  if (typeof next.dueDate !== "string" || (next.dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(next.dueDate))) {
+    throw new Error("Due date must be a calendar date.");
+  }
+  const recordId = typeof next.recordId === "string" ? next.recordId.trim() : "";
+  if (recordId) {
+    const source = store.records.find((record) => record.id === recordId);
+    if (!source || source.projectId !== current.projectId) {
+      throw new Error("Linked record must belong to this project.");
+    }
+  }
+  const activities = store.activities.map((activity) =>
+    activity.id === activityId
+      ? {
+          ...next,
+          title: next.title.trim(),
+          owner: typeof next.owner === "string" ? next.owner.trim() : "",
+          notes: typeof next.notes === "string" ? next.notes.trim() : "",
+          recordId,
+          updatedAt: new Date().toISOString(),
+        }
+      : activity,
+  );
+  return { ...store, activities };
+}
+
 export function recordsForProject(store, projectId) {
   return store.records
     .filter((record) => record.projectId === projectId)
     .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+}
+
+export function activitiesForProject(store, projectId) {
+  return store.activities
+    .filter((activity) => activity.projectId === projectId)
+    .sort((a, b) => (a.dueDate || a.createdAt || "").localeCompare(b.dueDate || b.createdAt || ""));
+}
+
+export function timelineForProject(store, projectId) {
+  const entries = [
+    ...recordsForProject(store, projectId).map((record) => ({
+      kind: "record",
+      id: record.id,
+      date: record.createdAt || "",
+      record,
+    })),
+    ...activitiesForProject(store, projectId).map((activity) => ({
+      kind: "activity",
+      id: activity.id,
+      date: activity.dueDate || activity.createdAt || "",
+      activity,
+    })),
+  ];
+  return entries.sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+}
+
+function localDateString(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+export function isActivityOverdue(activity, today = localDateString(new Date())) {
+  return activity.status !== "complete" && /^\d{4}-\d{2}-\d{2}$/.test(activity.dueDate) && activity.dueDate < today;
 }
 
 export function openItemsForProject(store, projectId) {

@@ -32,6 +32,8 @@ Open each demo with **Open workflow** in the Hub. The demo sends a schema-valida
 
 ## Storage and backup
 
-Project and record metadata use `localStorage` under the key `conya-project-hub-v1`. It is not sent to a server, cloud service, model, or analytics system. Browser-local data can be lost if site data is cleared or a browser profile/device changes.
+Project, record, timeline activity, and source-link metadata use `localStorage` under the key `conya-project-hub-v1`. Phase 5 (`v1`) stores migrate to the current schema while retaining their projects and records. Data is not sent to a server, cloud service, model, or analytics system. Browser-local data can be lost if site data is cleared or a browser profile/device changes.
 
-Use **Export backup** to download the full project and record store as JSON. Use **Import backup** to restore it. Import replaces the current browser store; export first if data may need to be retained.
+Add milestones and follow-up actions with optional due dates, owners, notes, and links to saved records. The timeline combines these items with daily reports, RFI/variation drafts, and checklists. Dates and completion status are user-managed; overdue indicators are based on the browser's local calendar date.
+
+Use **Export backup** to download the full project, record, and timeline store as JSON. Use **Import backup** to restore a Phase 5 or current backup. Import replaces the current browser store; export first if data may need to be retained.

@@ -3,11 +3,17 @@
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   addProject,
+  addActivity,
   addRecord,
+  activitiesForProject,
   createStore,
+  isActivityOverdue,
+  migrateStore,
   openItemsForProject,
   recordsForProject,
   saveMessageToStore,
+  timelineForProject,
+  updateActivity,
   updateRecord,
 } from "../../../shared/project-hub-store.mjs";
 
@@ -32,7 +38,25 @@ type HubRecord = {
   updatedAt?: string;
 };
 
-type Store = { version: number; projects: Project[]; records: HubRecord[] };
+type HubActivity = {
+  id: string;
+  projectId: string;
+  kind: "milestone" | "action";
+  title: string;
+  dueDate: string;
+  status: "open" | "complete";
+  owner: string;
+  notes: string;
+  recordId: string;
+  createdAt: string;
+  updatedAt?: string;
+};
+
+type Store = { version: number; projects: Project[]; records: HubRecord[]; activities: HubActivity[] };
+type TimelineEntry =
+  | { kind: "record"; id: string; date: string; record: HubRecord }
+  | { kind: "activity"; id: string; date: string; activity: HubActivity };
+type TimelineFilter = "all" | "open" | "overdue" | "complete";
 
 const STORAGE_KEY = "conya-project-hub-v1";
 
@@ -48,6 +72,13 @@ function formatDate(value?: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function formatDueDate(value?: string) {
+  if (!value) return "No due date";
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || !month || !day) return value;
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(year, month - 1, day));
 }
 
 export default function Home() {
@@ -68,17 +99,27 @@ export default function Home() {
   const [recordTitle, setRecordTitle] = useState("");
   const [recordSummary, setRecordSummary] = useState("");
   const [recordOpen, setRecordOpen] = useState(false);
+  const [activityKind, setActivityKind] = useState<HubActivity["kind"]>("action");
+  const [activityTitle, setActivityTitle] = useState("");
+  const [activityDueDate, setActivityDueDate] = useState("");
+  const [activityOwner, setActivityOwner] = useState("");
+  const [activityNotes, setActivityNotes] = useState("");
+  const [activityRecordId, setActivityRecordId] = useState("");
+  const [editingActivityId, setEditingActivityId] = useState("");
+  const [timelineFilter, setTimelineFilter] = useState<TimelineFilter>("all");
 
   useEffect(() => {
+    let loadedSuccessfully = false;
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      const loaded = raw ? createStore(JSON.parse(raw) as Partial<Store>) : createStore();
+      const loaded = raw ? migrateStore(JSON.parse(raw)) : createStore();
       setStore(loaded as Store);
       setSelectedProjectId(loaded.projects[0]?.id ?? "");
+      loadedSuccessfully = true;
     } catch {
-      setError("Browser data could not be read. Check that local storage is allowed for this site.");
+      setError("Browser data could not be read or migrated. Import a valid Conya backup before continuing.");
     } finally {
-      setHydrated(true);
+      setHydrated(loadedSuccessfully);
     }
   }, []);
 
@@ -141,6 +182,23 @@ export default function Home() {
     [store, selectedProject],
   );
 
+  const projectActivities = useMemo(
+    () => selectedProject ? activitiesForProject(store, selectedProject.id) as HubActivity[] : [],
+    [store, selectedProject],
+  );
+
+  const projectTimeline = useMemo(
+    () => selectedProject ? timelineForProject(store, selectedProject.id) as TimelineEntry[] : [],
+    [store, selectedProject],
+  );
+
+  const visibleTimeline = projectTimeline.filter((entry) => {
+    if (timelineFilter === "all") return true;
+    if (timelineFilter === "overdue") return entry.kind === "activity" && isActivityOverdue(entry.activity);
+    if (entry.kind === "record") return timelineFilter === "open" ? entry.record.open : !entry.record.open;
+    return timelineFilter === "open" ? entry.activity.status === "open" : entry.activity.status === "complete";
+  });
+
   function createProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -202,6 +260,76 @@ export default function Home() {
     setNotice("Record returned to open items.");
   }
 
+  function resetActivityForm() {
+    setActivityKind("action");
+    setActivityTitle("");
+    setActivityDueDate("");
+    setActivityOwner("");
+    setActivityNotes("");
+    setActivityRecordId("");
+    setEditingActivityId("");
+  }
+
+  function saveActivity(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    if (!selectedProject) {
+      setError("Select or create a project first.");
+      return;
+    }
+    try {
+      if (editingActivityId) {
+        setStore(updateActivity(store, editingActivityId, {
+          kind: activityKind,
+          title: activityTitle,
+          dueDate: activityDueDate,
+          owner: activityOwner,
+          notes: activityNotes,
+          recordId: activityRecordId,
+        }) as Store);
+        setNotice("Timeline item updated.");
+      } else {
+        const result = addActivity(store, {
+          projectId: selectedProject.id,
+          kind: activityKind,
+          title: activityTitle,
+          dueDate: activityDueDate,
+          owner: activityOwner,
+          notes: activityNotes,
+          recordId: activityRecordId,
+        });
+        setStore(result.store as Store);
+        setNotice(activityKind === "milestone" ? "Milestone added to the timeline." : "Follow-up added to the timeline.");
+      }
+      resetActivityForm();
+    } catch (activityError) {
+      setError(activityError instanceof Error ? activityError.message : "Timeline item could not be saved.");
+    }
+  }
+
+  function editActivity(activity: HubActivity) {
+    setEditingActivityId(activity.id);
+    setActivityKind(activity.kind);
+    setActivityTitle(activity.title);
+    setActivityDueDate(activity.dueDate);
+    setActivityOwner(activity.owner);
+    setActivityNotes(activity.notes);
+    setActivityRecordId(activity.recordId || "");
+    setError("");
+    setNotice("");
+  }
+
+  function changeActivityStatus(activity: HubActivity, status: HubActivity["status"]) {
+    try {
+      setStore(updateActivity(store, activity.id, { status }) as Store);
+      setNotice(status === "complete" ? "Timeline item marked complete." : "Timeline item reopened.");
+      setError("");
+    } catch (activityError) {
+      setError(activityError instanceof Error ? activityError.message : "Timeline item could not be updated.");
+    }
+  }
+
   function openWorkflow(port: number, project: Project) {
     const url = new URL(`http://localhost:${port}/`);
     url.searchParams.set("project", project.name);
@@ -228,12 +356,10 @@ export default function Home() {
     setNotice("");
     try {
       const parsed = JSON.parse(await file.text()) as Partial<Store>;
-      if (!Array.isArray(parsed.projects) || !Array.isArray(parsed.records)) {
-        throw new Error("Invalid backup");
-      }
-      const restored = createStore(parsed) as Store;
+      const restored = migrateStore(parsed) as Store;
       setStore(restored);
       setSelectedProjectId(restored.projects[0]?.id ?? "");
+      setHydrated(true);
       setNotice("Backup restored.");
     } catch {
       setError("The selected file is not a valid Conya backup.");
@@ -299,21 +425,21 @@ export default function Home() {
                   <h3>Photo / daily report</h3>
                   <p className="muted">Review photos and field notes into a dated daily record.</p>
                   <div className="workflow-actions">
-                    <button className="link-button" type="button" onClick={() => openWorkflow(3000, selectedProject)}>Open workflow</button>
+                    <button className="link-button" type="button" disabled={!hydrated} onClick={() => openWorkflow(3000, selectedProject)}>Open workflow</button>
                   </div>
                 </article>
                 <article className="card workflow-card">
                   <h3>RFI / variation</h3>
                   <p className="muted">Draft a source-backed question or noncommittal variation response.</p>
                   <div className="workflow-actions">
-                    <button className="link-button" type="button" onClick={() => openWorkflow(3001, selectedProject)}>Open workflow</button>
+                    <button className="link-button" type="button" disabled={!hydrated} onClick={() => openWorkflow(3001, selectedProject)}>Open workflow</button>
                   </div>
                 </article>
                 <article className="card workflow-card">
                   <h3>Civil checklist</h3>
                   <p className="muted">Record item notes, evidence references, statuses, and follow-up.</p>
                   <div className="workflow-actions">
-                    <button className="link-button" type="button" onClick={() => openWorkflow(3002, selectedProject)}>Open workflow</button>
+                    <button className="link-button" type="button" disabled={!hydrated} onClick={() => openWorkflow(3002, selectedProject)}>Open workflow</button>
                   </div>
                 </article>
               </div>
@@ -341,6 +467,49 @@ export default function Home() {
                 </section>
 
                 <section className="card">
+                  <h2>{editingActivityId ? "Edit timeline item" : "Add a milestone or follow-up"}</h2>
+                  <form className="form" onSubmit={saveActivity}>
+                    <label>
+                      Type
+                      <select value={activityKind} onChange={(event) => setActivityKind(event.target.value as HubActivity["kind"])}>
+                        <option value="action">Follow-up action</option>
+                        <option value="milestone">Milestone</option>
+                      </select>
+                    </label>
+                    <label>
+                      Title
+                      <input required maxLength={200} value={activityTitle} onChange={(event) => setActivityTitle(event.target.value)} placeholder="e.g. Confirm culvert delivery" />
+                    </label>
+                    <div className="form-row">
+                      <label>
+                        Due date
+                        <input type="date" value={activityDueDate} onChange={(event) => setActivityDueDate(event.target.value)} />
+                      </label>
+                      <label>
+                        Owner (optional)
+                        <input value={activityOwner} onChange={(event) => setActivityOwner(event.target.value)} placeholder="Person or team" />
+                      </label>
+                    </div>
+                    <label>
+                      Link to saved record (optional)
+                      <select value={activityRecordId} onChange={(event) => setActivityRecordId(event.target.value)}>
+                        <option value="">No linked record</option>
+                        {projectRecords.map((record) => (
+                          <option key={record.id} value={record.id}>{recordLabels[record.type]}: {record.title}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Notes (optional)
+                      <textarea value={activityNotes} onChange={(event) => setActivityNotes(event.target.value)} placeholder="Context or next step" />
+                    </label>
+                    <div className="workflow-actions">
+                      <button className="button" type="submit" disabled={!hydrated}>{editingActivityId ? "Save changes" : "Add to timeline"}</button>
+                      {editingActivityId && <button className="button secondary" type="button" onClick={resetActivityForm}>Cancel edit</button>}
+                    </div>
+                  </form>
+                </section>
+                <section className="card">
                   <h2>Save a reviewed result</h2>
                   <form className="form" onSubmit={saveRecord}>
                     <label>
@@ -363,10 +532,82 @@ export default function Home() {
                     <label>
                       <span><input type="checkbox" checked={recordOpen} onChange={(event) => setRecordOpen(event.target.checked)} /> Follow-up is open</span>
                     </label>
-                    <button className="button" type="submit">Save to project history</button>
+                    <button className="button" type="submit" disabled={!hydrated}>Save to project history</button>
                   </form>
                 </section>
               </div>
+
+              <section className="card" style={{ marginTop: 12 }}>
+                <div className="timeline-heading">
+                  <div>
+                    <h2>Project timeline</h2>
+                    <p className="muted">{projectActivities.length} milestones and follow-ups · records and due dates are shown in date order</p>
+                  </div>
+                  <label className="filter-label">
+                    Show
+                    <select value={timelineFilter} onChange={(event) => setTimelineFilter(event.target.value as TimelineFilter)}>
+                      <option value="all">All activity</option>
+                      <option value="open">Open items</option>
+                      <option value="overdue">Overdue actions</option>
+                      <option value="complete">Completed</option>
+                    </select>
+                  </label>
+                </div>
+                {visibleTimeline.length ? (
+                  <ol className="timeline">
+                    {visibleTimeline.map((entry) => {
+                      if (entry.kind === "record") {
+                        const record = entry.record;
+                        return (
+                          <li className="timeline-item" key={`record-${record.id}`}>
+                            <span className="timeline-dot record-dot" aria-hidden="true" />
+                            <article className="timeline-card">
+                              <div className="record-head">
+                                <strong>{record.title}</strong>
+                                <span className={`badge ${record.open ? "open" : ""}`}>{record.open ? "Open follow-up" : "Record"}</span>
+                              </div>
+                              <p className="muted">{recordLabels[record.type]} · {formatDate(record.createdAt)}</p>
+                              <p>{record.summary}</p>
+                            </article>
+                          </li>
+                        );
+                      }
+                      const activity = entry.activity;
+                      const overdue = isActivityOverdue(activity);
+                      const source = projectRecords.find((record) => record.id === activity.recordId);
+                      return (
+                        <li className={`timeline-item ${overdue ? "overdue" : ""}`} key={`activity-${activity.id}`}>
+                          <span className="timeline-dot activity-dot" aria-hidden="true" />
+                          <article className="timeline-card">
+                            <div className="record-head">
+                              <strong>{activity.title}</strong>
+                              <span className={`badge ${activity.status === "open" ? (overdue ? "overdue-badge" : "open") : "complete-badge"}`}>
+                                {activity.status === "complete" ? "Complete" : overdue ? "Overdue" : "Open"}
+                              </span>
+                            </div>
+                            <p className="muted">
+                              {activity.kind === "milestone" ? "Milestone" : "Follow-up"} · Due {formatDueDate(activity.dueDate)}
+                              {activity.owner ? ` · Owner: ${activity.owner}` : ""}
+                            </p>
+                            {activity.notes && <p>{activity.notes}</p>}
+                            {source && (
+                              <p className="source-link">Linked record: <strong>{source.title}</strong> ({recordLabels[source.type]})</p>
+                            )}
+                            <div className="workflow-actions">
+                              <button className="button secondary" type="button" onClick={() => editActivity(activity)}>Edit</button>
+                              {activity.status === "open"
+                                ? <button className="button secondary" type="button" onClick={() => changeActivityStatus(activity, "complete")}>Mark complete</button>
+                                : <button className="button secondary" type="button" onClick={() => changeActivityStatus(activity, "open")}>Reopen</button>}
+                            </div>
+                          </article>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                ) : (
+                  <div className="empty">{projectTimeline.length ? "No timeline items match this filter." : "No timeline activity yet. Add milestones or follow-ups, or save reviewed workflow records."}</div>
+                )}
+              </section>
 
               <section className="card" style={{ marginTop: 12 }}>
                 <h2>Recent records</h2>
@@ -438,7 +679,7 @@ export default function Home() {
                 End date
                 <input type="date" value={projectEnd} onChange={(event) => setProjectEnd(event.target.value)} />
               </label>
-              <button className="button" type="submit">Create project</button>
+              <button className="button" type="submit" disabled={!hydrated}>Create project</button>
             </form>
           </section>
 
