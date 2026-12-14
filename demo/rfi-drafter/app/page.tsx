@@ -338,7 +338,7 @@ export default function Home() {
     <main className="shell">
       <header className="topbar">
         <a className="brand" href="#" aria-label="Conya home">conya<b>.</b></a>
-        <span className="private">Phase 2 · Local document demo</span>
+        <span className="private">Phase 2 · Local-first document demo</span>
       </header>
 
       {projectName && (
