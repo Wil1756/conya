@@ -2,6 +2,8 @@
 
 Phase 3 prototype for preparing a reviewable civil site checklist with local photo evidence and item notes.
 
+Part of the [Conya site-supervisor workflow](../../README.md): use the [Photo Report](../photo-report) for daily records, the [RFI and Variation Drafter](../rfi-drafter) for document-backed questions, and the [weekly report routine](../../docs/weekly-report.md) to combine exported Markdown.
+
 ## Run locally
 
 ```sh

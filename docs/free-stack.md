@@ -1,17 +1,63 @@
-# Free-stack candidates
+# Free stack and deployment
 
-**Sources checked: 2026-12-09.** The details below are from official provider documentation available on that date. Plans, supported models, quotas, eligibility, and data terms change; recheck the linked sources before implementation. Nothing here is integrated in Phase 0.
+**Checked against official public pages: 2026-12-14.** Provider plans, features, terms, quotas, and eligibility can change; recheck the linked sources before publishing. "Free" below means the provider currently advertises a no-charge tier, not a promise of permanent free use or production suitability.
 
-| Candidate endpoint | Free-tier eligibility and verified limits | Important caveats / not verified |
-| --- | --- | --- |
-| [Google Gemini Developer API](https://ai.google.dev/gemini-api/docs) | Google lists a free tier with free input/output tokens and limited access to certain models. Exact model quotas vary by project/account; the official rate-limit guide directs developers to AI Studio for their active limits. The Phase 1 photo-report demo includes an optional, server-side integration, but it is not configured or tested by default. | The public pricing page does not provide one stable quota applicable to every free account/model. On unpaid service, submitted content may be used to improve Google products and may be reviewed by humans; do not send sensitive or confidential contractor information. Current terms also restrict API clients in the EEA, Switzerland, and UK to paid services. See [pricing](https://ai.google.dev/gemini-api/docs/pricing), [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits), and [additional terms](https://ai.google.dev/gemini-api/docs/terms). |
-| [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) | Workers AI documents **10,000 Neurons per day** at no charge on Workers Free, resetting at 00:00 UTC. | This is compute-based, not a fixed number of requests. The official page says further operations fail after the free allocation unless using Workers Paid, and some models require a paid billing method. Check the selected model's neuron rate and account requirements in the [pricing details](https://developers.cloudflare.com/workers-ai/platform/pricing/). |
-| [GroqCloud API](https://console.groq.com/docs/models) | **Free eligibility not verified.** Its official model catalog publishes per-token prices and Developer-plan rate limits, but the reviewed official pages do not establish an ongoing no-cost API tier. | Do not treat this as a free endpoint unless the current account and official pricing/terms explicitly confirm free access. Exact account rate limits can vary; see [models and prices](https://console.groq.com/docs/models) and [rate limits](https://console.groq.com/docs/rate-limits). |
+## Practical stack and privacy matrix
 
-## Guardrails
+| Component | Free/local path | Data handling | Boundary |
+| --- | --- | --- | --- |
+| Photo Report | Run `npm run dev` in `demo/photo-report`; use local demo mode. | Rules run in the browser; notes/images are not uploaded or saved. | The optional Gemini route sends selected notes/images to Google after explicit opt-in and server-side key configuration. It is not part of the $0 workflow. Unpaid terms may allow submitted data to improve Google products or be reviewed by humans. |
+| RFI and Variation Drafter | Run `npm run dev` in `demo/rfi-drafter`. | PDF/text extraction and deterministic draft templates run in the browser; no file persistence or AI request. | Selectable-text PDFs only; review quoted excerpts in the original document. |
+| Civil Checklist | Run `npm run dev` in `demo/checklist`. | Checklist notes and photo previews remain in browser memory; no upload or persistence. | Exports reference image filenames, not image bytes. |
+| Weekly summary | Use the built-in Node.js script; no package installation or n8n required. | Reads only manually exported Markdown files on the local machine and writes a new Markdown report. | No browser-state access, AI, network, telemetry, database, or automatic issue-closure detection. Protect the input/output files as site records. |
+| Development agent | Freebuff's public pages currently advertise a free coding CLI and remote/cloud development features. | A remote session may process repository contents; the reviewed public pages do not establish a detailed data-retention/security policy for real site records. | Freebuff is a coding environment, not a verified Conya web host. Confirm current sign-in, terms, model availability, and any usage requirements; do not send confidential records or secrets. |
+| Hosted demo | Vercel currently advertises a $0 Hobby plan; GitHub Pages serves static sites. | A deployed demo and its visitor traffic are outside the local-only privacy boundary. GitHub says Pages visitor IPs are logged for security. | Limits/eligibility change; public demos must contain no real project records, and neither provider makes the apps production-ready. |
 
-- Only the Google and Cloudflare rows above have a free option confirmed by the sources checked; their actual limits still depend on model, account, region, and changing provider policy.
-- Recheck the provider's official pricing, terms, region availability, and model list immediately before configuring or deploying the optional Phase 1 integration. Treat Groq as ineligible for a strict free-only build unless its no-cost API access is independently confirmed.
-- Keep credentials out of source control. Add a documented `.env.example` only when a demo actually needs configuration; never put real keys there.
-- The Phase 1 Gemini integration uses a direct server-side HTTP request without a provider SDK and remains disabled until configured with a server-side key and explicitly selected by the user.
-- Keep AI-generated construction records as drafts for a qualified person to review.
+### Hard $0 operating mode
+
+For a no-charge routine with predictable data handling:
+
+1. Use only the local/browser workflows described above.
+2. Leave the optional Photo Report Gemini integration unconfigured; do not provide an API key or opt into remote generation.
+3. Generate weekly summaries locally from Markdown exports. Keep those exports and generated reports on an approved device and out of Git.
+4. Do not connect a paid API, enter billing details, or rely on promotional API credits. No external AI service is needed for Phase 4.
+
+Free provider tiers are not a guarantee: usage can be capped, paused, made ineligible, or changed. The host may require an account even when a plan is advertised as $0. Recheck the provider's current terms and usage page before deployment.
+
+## Freebuff-first development
+
+Freebuff's [Code page](https://freebuff.com/code) describes a CLI used inside a local repository and advertises remote sessions/cloud VMs. It does not document a static-site publishing service or a supported Conya deployment flow. Treat it as a development assistant only:
+
+```sh
+npm install -g freebuff
+cd /path/to/conya
+freebuff
+```
+
+The public [free-service page](https://freebuff.com/free) currently says ads fund the service. That is a current product claim, not a permanent guarantee. Review what code is shared with any remote session and the current terms/privacy information before use. Do not give it `.env` files, API keys, private project documents, or real construction records. Review and test generated changes locally. Deploy only through a hosting path below.
+
+## Vercel (simplest hosted option for these Next.js demos)
+
+Vercel's [pricing page](https://vercel.com/pricing) currently lists Hobby at $0/month, and its [Hobby-plan docs](https://vercel.com/docs/plans/hobby) document monthly usage limits and pauses after some limits are exceeded. The [limits page](https://vercel.com/docs/limits) lists further account caps. This does not make Vercel permanently free or suitable for every account/use; check the current terms, quotas, and intended use before connecting a repository. Usage-limit pauses can interrupt access, and paid plans/add-ons exist.
+
+To try a public prototype:
+
+1. Run the app locally first and confirm the build works with `npm run build`.
+2. In Vercel, import the GitHub repository and create **one project per demo**.
+3. Set that project's **Root Directory** to `demo/photo-report`, `demo/rfi-drafter`, or `demo/checklist`. Keep the detected Next.js framework and build defaults; no environment variables are needed for the documented browser/local mode.
+4. Deploy the prototype, then inspect the public URL and current usage/terms.
+
+For the strict $0 mode, do not set `GEMINI_API_KEY`. Without it, the optional Photo Report provider route is not configured; use local mode only. A deployment is externally hosted and should use fictional/demo data only. Do not treat it as a secure private site-record store or a production service.
+
+## GitHub Pages (static-only alternative)
+
+[GitHub Pages](https://docs.github.com/pages/getting-started-with-github-pages/what-is-github-pages) publishes static HTML, CSS, and JavaScript from a repository; it does not run Next.js request-time server routes. It also logs visitor IP addresses for security. The three apps are **not currently configured as static exports**, so simply pointing Pages at this repository will not deploy them.
+
+To pursue this route, first make and test a separate static-export change: configure Next.js static export, resolve any unsupported dynamic/server features, account for the repository subpath when building assets, and publish the resulting static output. Photo Report's `app/api/generate` route cannot run on Pages and must remain disabled/removed from the static build; do not expose an API key in client JavaScript. If the static build cannot meet those conditions, use a Next.js-capable host or run locally instead.
+
+## Sources and status
+
+- [Freebuff Code](https://freebuff.com/code) and [Freebuff free-service explanation](https://freebuff.com/free), checked 2026-12-14.
+- [Vercel pricing](https://vercel.com/pricing), [Hobby plan](https://vercel.com/docs/plans/hobby), and [limits](https://vercel.com/docs/limits), checked 2026-12-14.
+- [GitHub Pages overview](https://docs.github.com/pages/getting-started-with-github-pages/what-is-github-pages), checked 2026-12-14.
+- No production deployment is configured, and no demo is represented as production-ready.
