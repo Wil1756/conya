@@ -7,13 +7,14 @@ export function createProjectId() {
 
 export function createStore(initial = {}) {
   return {
-    version: 5,
+    version: 6,
     projects: Array.isArray(initial.projects) ? initial.projects : [],
     records: Array.isArray(initial.records) ? initial.records : [],
     activities: Array.isArray(initial.activities) ? initial.activities : [],
     evidence: Array.isArray(initial.evidence) ? initial.evidence : [],
     estimates: Array.isArray(initial.estimates) ? initial.estimates : [],
     costs: Array.isArray(initial.costs) ? initial.costs : [],
+    materialRequests: Array.isArray(initial.materialRequests) ? initial.materialRequests : [],
   };
 }
 
@@ -24,7 +25,7 @@ export function migrateStore(value) {
   if (!Array.isArray(value.projects) || !Array.isArray(value.records)) {
     throw new Error("Invalid project Hub data.");
   }
-  if (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== 4 && value.version !== 5) {
+  if (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== 4 && value.version !== 5 && value.version !== 6) {
     throw new Error("Unsupported project Hub data version.");
   }
   if (value.version === 2 && !Array.isArray(value.activities)) {
@@ -39,18 +40,23 @@ export function migrateStore(value) {
   if (value.version === 5 && (!Array.isArray(value.activities) || !Array.isArray(value.evidence) || !Array.isArray(value.estimates) || !Array.isArray(value.costs))) {
     throw new Error("Invalid project Hub cost data.");
   }
+  if (value.version === 6 && (!Array.isArray(value.activities) || !Array.isArray(value.evidence) || !Array.isArray(value.estimates) || !Array.isArray(value.costs) || !Array.isArray(value.materialRequests))) {
+    throw new Error("Invalid project Hub materials data.");
+  }
   const store = {
-    version: 5,
+    version: 6,
     projects: value.projects,
     records: value.records,
     activities: value.version === 1 ? [] : value.activities,
     evidence: value.version >= 3 ? value.evidence : [],
     estimates: value.version >= 4 ? value.estimates : [],
-    costs: value.version === 5 ? value.costs : [],
+    costs: value.version >= 5 ? value.costs : [],
+    materialRequests: value.version === 6 ? value.materialRequests : [],
   };
-  validateEvidenceLinks(store);
   validateStoredEstimates(store);
   validateStoredCosts(store);
+  validateStoredMaterialRequests(store);
+  validateEvidenceLinks(store);
   return store;
 }
 
@@ -86,8 +92,9 @@ function validateEvidenceLinks(store) {
     const recordId = typeof entry.recordId === "string" ? entry.recordId : "";
     const activityId = typeof entry.activityId === "string" ? entry.activityId : "";
     const costId = typeof entry.costId === "string" ? entry.costId : "";
-    if ([recordId, activityId, costId].filter(Boolean).length > 1) {
-      throw new Error("Evidence can link to one record, follow-up, or cost entry.");
+    const materialRequestId = typeof entry.materialRequestId === "string" ? entry.materialRequestId : "";
+    if ([recordId, activityId, costId, materialRequestId].filter(Boolean).length > 1) {
+      throw new Error("Evidence can link to one record, follow-up, cost entry, or materials request.");
     }
     if (recordId) {
       const record = store.records.find((item) => item.id === recordId);
@@ -100,6 +107,10 @@ function validateEvidenceLinks(store) {
     if (costId) {
       const cost = store.costs.find((item) => item.id === costId);
       if (!cost || cost.projectId !== entry.projectId) throw new Error("Linked cost entry must belong to the evidence project.");
+    }
+    if (materialRequestId) {
+      const request = store.materialRequests.find((item) => item.id === materialRequestId);
+      if (!request || request.projectId !== entry.projectId) throw new Error("Linked materials request must belong to the evidence project.");
     }
   }
 }
@@ -125,8 +136,9 @@ export function addEvidence(store, input) {
   const recordId = input.recordId?.trim() ?? "";
   const activityId = input.activityId?.trim() ?? "";
   const costId = input.costId?.trim() ?? "";
-  if ([recordId, activityId, costId].filter(Boolean).length > 1) {
-    throw new Error("Choose one linked record, follow-up, or cost entry.");
+  const materialRequestId = input.materialRequestId?.trim() ?? "";
+  if ([recordId, activityId, costId, materialRequestId].filter(Boolean).length > 1) {
+    throw new Error("Choose one linked record, follow-up, cost entry, or materials request.");
   }
   if (recordId) {
     const record = store.records.find((item) => item.id === recordId);
@@ -140,12 +152,17 @@ export function addEvidence(store, input) {
     const cost = store.costs.find((item) => item.id === costId);
     if (!cost || cost.projectId !== input.projectId) throw new Error("Linked cost entry must belong to this project.");
   }
+  if (materialRequestId) {
+    const request = store.materialRequests.find((item) => item.id === materialRequestId);
+    if (!request || request.projectId !== input.projectId) throw new Error("Linked materials request must belong to this project.");
+  }
   const evidence = {
     id: input.id?.trim() || createProjectId(),
     projectId: input.projectId,
     recordId,
     activityId,
     costId,
+    materialRequestId,
     fileName: input.fileName.trim(),
     mimeType,
     size: input.size,
@@ -166,8 +183,9 @@ export function updateEvidenceLink(store, evidenceId, input) {
   const recordId = input.recordId?.trim() ?? "";
   const activityId = input.activityId?.trim() ?? "";
   const costId = input.costId?.trim() ?? "";
-  if ([recordId, activityId, costId].filter(Boolean).length > 1) {
-    throw new Error("Choose one linked record, follow-up, or cost entry.");
+  const materialRequestId = input.materialRequestId?.trim() ?? "";
+  if ([recordId, activityId, costId, materialRequestId].filter(Boolean).length > 1) {
+    throw new Error("Choose one linked record, follow-up, cost entry, or materials request.");
   }
   if (recordId) {
     const record = store.records.find((item) => item.id === recordId);
@@ -181,8 +199,12 @@ export function updateEvidenceLink(store, evidenceId, input) {
     const cost = store.costs.find((item) => item.id === costId);
     if (!cost || cost.projectId !== current.projectId) throw new Error("Linked cost entry must belong to this project.");
   }
+  if (materialRequestId) {
+    const request = store.materialRequests.find((item) => item.id === materialRequestId);
+    if (!request || request.projectId !== current.projectId) throw new Error("Linked materials request must belong to this project.");
+  }
   const evidence = store.evidence.map((item) =>
-    item.id === evidenceId ? { ...item, recordId, activityId, costId, updatedAt: new Date().toISOString() } : item,
+    item.id === evidenceId ? { ...item, recordId, activityId, costId, materialRequestId, updatedAt: new Date().toISOString() } : item,
   );
   return { ...store, evidence };
 }
@@ -207,6 +229,10 @@ export function evidenceForActivity(store, activityId) {
 
 export function evidenceForCost(store, costId) {
   return store.evidence.filter((entry) => entry.costId === costId);
+}
+
+export function evidenceForMaterialRequest(store, materialRequestId) {
+  return store.evidence.filter((entry) => entry.materialRequestId === materialRequestId);
 }
 
 export function evidenceByteCount(store, projectId) {
@@ -670,6 +696,197 @@ export function compareCostsToEstimates(store, projectId) {
   return comparisons;
 }
 
+export const MATERIAL_REQUEST_STATUSES = ["requested", "ordered", "partially-received", "received", "cancelled"];
+
+function compareMaterialQuantities(left, right) {
+  const first = parseDecimal(left, "Quantity");
+  const second = parseDecimal(right, "Quantity");
+  const scale = Math.max(first.scale, second.scale);
+  const firstValue = first.coefficient * (10n ** BigInt(scale - first.scale));
+  const secondValue = second.coefficient * (10n ** BigInt(scale - second.scale));
+  return firstValue < secondValue ? -1 : firstValue > secondValue ? 1 : 0;
+}
+
+function validateMaterialRequestDetails(store, input, existing = null) {
+  if (!input || typeof input !== "object") throw new Error("Materials request details are missing.");
+  if (!getProject(store, input.projectId)) throw new Error("Project was not found.");
+  const item = typeof input.item === "string" ? input.item.trim() : "";
+  if (!item || item.length > 200) throw new Error("Material or item must be 1–200 characters.");
+  const quantity = typeof input.quantity === "string" ? input.quantity.trim() : "";
+  const parsedQuantity = parseDecimal(quantity, "Quantity");
+  if (parsedQuantity.coefficient <= 0n) throw new Error("Quantity must be greater than zero.");
+  const unit = typeof input.unit === "string" ? input.unit.trim() : "";
+  if (!unit || unit.length > 30) throw new Error("Unit must be 1–30 characters.");
+  const neededBy = typeof input.neededBy === "string" ? input.neededBy.trim() : "";
+  if (neededBy && !validCostDate(neededBy)) throw new Error("Enter a valid needed-by date.");
+  const purpose = typeof input.purpose === "string" ? input.purpose.trim() : "";
+  const supplier = typeof input.supplier === "string" ? input.supplier.trim() : "";
+  const reference = typeof input.reference === "string" ? input.reference.trim() : "";
+  if (purpose.length > 1000) throw new Error("Purpose and notes must be 1,000 characters or fewer.");
+  if (supplier.length > 200 || reference.length > 200) throw new Error("Supplier and reference must each be 200 characters or fewer.");
+  const status = typeof input.status === "string" ? input.status : "";
+  if (!MATERIAL_REQUEST_STATUSES.includes(status)) throw new Error("Choose a materials request status.");
+  const receivedQuantityInput = typeof input.receivedQuantity === "string" ? input.receivedQuantity.trim() : "";
+  let receivedQuantity = receivedQuantityInput ? receivedQuantityInput : "0";
+  const parsedReceived = parseDecimal(receivedQuantity, "Received quantity");
+  if (parsedReceived.coefficient === 0n) receivedQuantity = "0";
+  if (compareMaterialQuantities(receivedQuantity, quantity) > 0) {
+    throw new Error("Received quantity cannot be greater than the requested quantity.");
+  }
+  if (status === "partially-received" && (parsedReceived.coefficient <= 0n || compareMaterialQuantities(receivedQuantity, quantity) >= 0)) {
+    throw new Error("Enter a received quantity greater than zero and less than the requested quantity for a partial receipt.");
+  }
+  if (status === "received" && compareMaterialQuantities(receivedQuantity, quantity) !== 0) {
+    throw new Error("Received quantity must match the requested quantity when marked received.");
+  }
+  if ((status === "requested" || status === "ordered") && parsedReceived.coefficient !== 0n) {
+    throw new Error("Received quantity is only used for partial, received, or cancelled requests.");
+  }
+
+  const estimateId = typeof input.estimateId === "string" ? input.estimateId.trim() : "";
+  const estimateLineId = typeof input.estimateLineId === "string" ? input.estimateLineId.trim() : "";
+  let estimateLineDescription = "";
+  if (estimateLineId && !estimateId) throw new Error("Choose a saved estimate before linking an estimate line.");
+  if (estimateId) {
+    const estimate = store.estimates.find((candidate) => candidate.id === estimateId);
+    if (!estimate || estimate.projectId !== input.projectId) throw new Error("Linked estimate must belong to this project.");
+    if (estimateLineId) {
+      const line = estimate.items.find((candidate) => candidate.id === estimateLineId);
+      if (line) {
+        estimateLineDescription = line.description;
+      } else if (existing?.estimateId === estimateId && existing?.estimateLineId === estimateLineId) {
+        estimateLineDescription = existing.estimateLineDescription;
+      } else {
+        throw new Error("Choose an estimate line that is still available.");
+      }
+    }
+  }
+
+  const costId = typeof input.costId === "string" ? input.costId.trim() : "";
+  if (costId) {
+    const cost = store.costs.find((candidate) => candidate.id === costId);
+    if (!cost || cost.projectId !== input.projectId) throw new Error("Linked actual cost must belong to this project.");
+  }
+  return { item, quantity, unit, neededBy, purpose, supplier, reference, status, receivedQuantity, estimateId, estimateLineId, estimateLineDescription, costId };
+}
+
+function validateStoredMaterialRequests(store) {
+  if (!Array.isArray(store.materialRequests)) throw new Error("Invalid project Hub materials data.");
+  const ids = new Set();
+  for (const request of store.materialRequests) {
+    if (
+      !request ||
+      typeof request !== "object" ||
+      typeof request.id !== "string" ||
+      !request.id ||
+      ids.has(request.id) ||
+      typeof request.projectId !== "string" ||
+      typeof request.createdAt !== "string" ||
+      typeof request.updatedAt !== "string" ||
+      !Array.isArray(request.statusHistory) ||
+      request.statusHistory.length < 1 ||
+      request.statusHistory.length > 1000 ||
+      typeof request.estimateLineDescription !== "string" ||
+      request.estimateLineDescription.length > 500
+    ) {
+      throw new Error("Invalid stored materials request.");
+    }
+    if (!getProject(store, request.projectId)) throw new Error("Materials request must belong to an existing project.");
+    const validated = validateMaterialRequestDetails(store, request, request);
+    if (validated.item !== request.item || validated.quantity !== request.quantity || validated.unit !== request.unit) {
+      throw new Error("Stored materials request details are invalid.");
+    }
+    for (const entry of request.statusHistory) {
+      if (
+        !entry ||
+        typeof entry !== "object" ||
+        !MATERIAL_REQUEST_STATUSES.includes(entry.status) ||
+        !validCostDate(entry.date) ||
+        typeof entry.receivedQuantity !== "string" ||
+        typeof entry.note !== "string" ||
+        entry.note.length > 500
+      ) {
+        throw new Error("Invalid materials request status history.");
+      }
+      const received = parseDecimal(entry.receivedQuantity, "Received quantity");
+      if (compareMaterialQuantities(entry.receivedQuantity, request.quantity) > 0) {
+        throw new Error("Materials request history cannot exceed the requested quantity.");
+      }
+      if (entry.status === "partially-received" && (received.coefficient <= 0n || compareMaterialQuantities(entry.receivedQuantity, request.quantity) >= 0)) {
+        throw new Error("Materials request history has an invalid partial receipt.");
+      }
+      if (entry.status === "received" && compareMaterialQuantities(entry.receivedQuantity, request.quantity) !== 0) {
+        throw new Error("Materials request history has an invalid received quantity.");
+      }
+      if ((entry.status === "requested" || entry.status === "ordered") && received.coefficient !== 0n) {
+        throw new Error("Materials request history has a received quantity before delivery.");
+      }
+    }
+    if (request.statusHistory[0].status !== "requested") throw new Error("Materials request history must start as requested.");
+    const latest = request.statusHistory[request.statusHistory.length - 1];
+    if (latest.status !== request.status || latest.receivedQuantity !== request.receivedQuantity) {
+      throw new Error("Materials request status does not match its history.");
+    }
+    ids.add(request.id);
+  }
+}
+
+export function addMaterialRequest(store, input) {
+  const details = validateMaterialRequestDetails(store, input);
+  const id = typeof input.id === "string" && input.id.trim() ? input.id.trim() : createProjectId();
+  if (store.materialRequests.some((request) => request.id === id)) throw new Error("Materials request identifier already exists.");
+  const now = new Date().toISOString();
+  const statusDate = typeof input.statusDate === "string" && input.statusDate.trim() ? input.statusDate.trim() : localDateString(new Date());
+  if (!validCostDate(statusDate)) throw new Error("Enter a valid status date.");
+  if (details.status !== "requested") throw new Error("New materials requests must start as requested.");
+  const request = {
+    id,
+    projectId: input.projectId,
+    ...details,
+    statusHistory: [{ status: "requested", date: statusDate, receivedQuantity: "0", note: "Request created" }],
+    createdAt: now,
+    updatedAt: now,
+  };
+  const nextStore = { ...store, materialRequests: [request, ...store.materialRequests] };
+  validateStoredMaterialRequests(nextStore);
+  return { store: nextStore, request };
+}
+
+export function updateMaterialRequest(store, requestId, input) {
+  const current = store.materialRequests.find((request) => request.id === requestId);
+  if (!current) throw new Error("Materials request was not found.");
+  const details = validateMaterialRequestDetails(store, { ...input, projectId: current.projectId }, current);
+  const statusHistory = current.statusHistory.map((entry) => ({ ...entry }));
+  const statusNote = typeof input.statusNote === "string" ? input.statusNote.trim() : "";
+  if (details.status !== current.status || details.receivedQuantity !== current.receivedQuantity || statusNote) {
+    const statusDate = typeof input.statusDate === "string" ? input.statusDate.trim() : "";
+    if (!validCostDate(statusDate)) throw new Error("Enter a valid status date.");
+    if (statusNote.length > 500) throw new Error("Status note must be 500 characters or fewer.");
+    statusHistory.push({
+      status: details.status,
+      date: statusDate,
+      receivedQuantity: details.receivedQuantity,
+      note: statusNote || (details.status === current.status ? "Received quantity corrected" : "Status updated"),
+    });
+  }
+  const request = { ...current, ...details, statusHistory, updatedAt: new Date().toISOString() };
+  const nextStore = {
+    ...store,
+    materialRequests: store.materialRequests.map((item) => item.id === requestId ? request : item),
+  };
+  validateStoredMaterialRequests(nextStore);
+  return {
+    store: nextStore,
+    request,
+  };
+}
+
+export function materialRequestsForProject(store, projectId) {
+  return store.materialRequests
+    .filter((request) => request.projectId === projectId)
+    .sort((a, b) => (b.updatedAt || b.createdAt || "").localeCompare(a.updatedAt || a.createdAt || ""));
+}
+
 export function addProject(store, input) {
   const project = {
     id: createProjectId(),
@@ -806,6 +1023,12 @@ export function timelineForProject(store, projectId) {
       id: cost.id,
       date: cost.date || cost.createdAt || "",
       cost,
+    })),
+    ...materialRequestsForProject(store, projectId).map((request) => ({
+      kind: "material-request",
+      id: request.id,
+      date: request.updatedAt || request.createdAt || "",
+      materialRequest: request,
     })),
   ];
   return entries.sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));

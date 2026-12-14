@@ -65,6 +65,12 @@ The Hub records actual project costs entered by the user, including date, catego
 
 Costs and evidence links stay in the Hub's existing browser-local store and backup/migration path. No taxes/VAT, overhead, retention, markup, margin, exchange rate, market price, or profit are inferred. Cost summaries are estimates/records, not accounting advice or verified financial statements.
 
+### Phase 10 materials requests and deliveries
+
+The Hub can keep a project-linked materials request log with the item, user-entered quantity and unit, optional needed-by date, purpose/site notes, and optional supplier/reference. Requests move through requested, ordered, partially received, received, or cancelled; received quantities and dated status history can be corrected. A request can be explicitly linked to an estimate line, evidence file, or actual cost. The Hub does not infer a supplier, purchase, quantity, or cost and does not create purchase orders or inventory.
+
+Materials requests, their status history, and selected links stay in the existing browser-local store and JSON backup/restore flow. Data is not uploaded or synchronized. Browser storage can be cleared or limited, so export and protect a backup in an approved local location.
+
 Start it with:
 
 ```sh
@@ -73,7 +79,7 @@ npm install
 npm run dev -- --port 3003
 ```
 
-Open [http://localhost:3003](http://localhost:3003). Project and evidence metadata remain in browser local storage; file bytes use IndexedDB. Existing Phase 5 (`v1`), Phase 6 (`v2`), Phase 7 (`v3`), and Phase 8 (`v4`) data migrate in place to the current store while preserving projects, records, estimates, timeline items, and evidence metadata. Phase 9 cost records use schema `v5`. A backup includes selected evidence files as base64 data in JSON and restores them offline; backups are limited to 75 MB, and the evidence library is limited to 50 MB total, 10 MB per file, and 200 files. Only JPEG, PNG, WebP, PDF, and UTF-8 text files are accepted. Browser storage may be cleared, quota-limited, or unavailable, so keep an exported backup in an approved local location. The Hub does not upload, sync, authenticate, or interpret photos/files. It does not include OCR.
+Open [http://localhost:3003](http://localhost:3003). Project and evidence metadata remain in browser local storage; file bytes use IndexedDB. Existing Phase 5 (`v1`), Phase 6 (`v2`), Phase 7 (`v3`), Phase 8 (`v4`), and Phase 9 (`v5`) data migrate in place to the current schema `v6` while preserving projects, records, estimates, costs, materials requests, timeline items, and evidence metadata. A backup includes selected evidence files as base64 data in JSON and restores them offline; backups are limited to 75 MB, and the evidence library is limited to 50 MB total, 10 MB per file, and 200 files. Only JPEG, PNG, WebP, PDF, and UTF-8 text files are accepted. Browser storage may be cleared, quota-limited, or unavailable, so keep an exported backup in an approved local location. The Hub does not upload, sync, authenticate, or interpret photos/files. It does not include OCR.
 
 All four apps share a warm-neutral, Uganda-inspired color system and a light/dark toggle. The initial theme follows the device preference; choosing light or dark saves that choice in the browser. The in-app **Color guide** explains the accent and status meanings. These tools prepare drafts and work records for qualified human review; Conya does not provide or arrange construction services.
 
