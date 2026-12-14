@@ -18,7 +18,7 @@ Start with [Phase 0: setup and free stack](docs/phase-0-setup.md).
 
 | When | Demo | Use it for | Keep / hand off |
 | --- | --- | --- | --- |
-| During the shift or at end of day | [Photo Report](demo/photo-report) | Add rough notes and photo filenames; review the structured daily report and defect list. | Export the reviewed Markdown draft and retain the original photos separately. |
+| During the shift or at end of day | [Photo Report](demo/photo-report) | Add rough notes and photo filenames; review the structured daily report and defect list. | Save the reviewed record to the Hub, then attach any selected source photos there if useful. |
 | Before or after a defined inspection | [Civil Checklist](demo/checklist) | Choose a concrete, excavation, health and safety, or QA checklist; record item notes and local photo evidence; set statuses yourself. | Export the checklist summary; follow up on items still needing review/action. |
 | When a site issue needs a formal question or response | [RFI and Variation Drafter](demo/rfi-drafter) | Load a selectable-text PDF or text instruction, check source excerpts/pages, and prepare an editable RFI or variation-response draft. | Export the draft and have an authorised person verify facts, references, contract terms, and approval before issue. |
 | At the end of the week | [Weekly report routine](docs/weekly-report.md) | Put manually exported Markdown reports/checklists in a local folder and combine them into a dated weekly summary. | Review the generated summary and open actions; it does not collect browser state or decide whether actions are closed. |
@@ -73,9 +73,27 @@ See the deployment steps, caveats, and official links in [docs/free-stack.md](do
 - [Phase 2 case study: RFI and Variation Drafts](docs/case-studies/phase-2-rfi-drafts.md)
 - [Phase 3 case study: Civil Checklist](docs/case-studies/phase-3-checklist.md)
 
-## Phase 5 Project Hub
+## Phase 7 Project evidence library
 
-The [Project Hub](demo/project-hub) is a browser-local civil project workspace with project metadata, recent records, open follow-up items, and JSON export/import backup. It links the existing Photo Report, RFI/Variation Drafter, and Civil Checklist demos and carries the selected project name into each workflow.
+The [Project Hub](demo/project-hub) is a browser-local civil project workspace with project metadata, saved records, a chronological timeline, milestones, follow-up actions, and a project evidence library. Keep selected site photos and source PDFs or UTF-8 text files in the browser, link them to a saved report/RFI/variation/checklist or follow-up, and retrieve them later. The existing demos remain separate workflows; files are added to the Hub only when a user explicitly selects them.
+
+### Phase 8 estimate drafts
+
+The Hub can also create a project-linked estimate draft from contractor-entered quantities, units, and rates. It calculates line amounts with decimal-safe rounding, defaults to UGX, and lets the user choose a currency. No prices, taxes, markup, overhead, or other charges are inferred or added; any additional amount must be entered as its own line. Scope, exclusions, and assumptions are user-written. Drafts can be edited, saved to the project timeline, downloaded as Markdown, or printed/saved to PDF. They are never automatically sent, approved, signed, or submitted. Verify quantities, rates, tax treatment, scope, and contractual terms with authorised staff; the draft is not accounting or legal advice.
+
+Estimate and cost data remain in the same browser-local project store and are included in JSON backups. Existing Phase 5–8 data migrates in place without dropping projects, records, estimates, timeline items, or evidence metadata. As with all Hub data, browser storage is not an archival system; export and protect a backup in an approved local location.
+
+### Phase 9 actual project costs
+
+The Hub records actual project costs entered by the user, including date, category, description, amount, currency, optional vendor/reference, and optional evidence. Entries can be corrected or archived; archived entries remain in project history but are excluded from active totals. Totals remain separate by currency. An estimate variance is shown only when a cost is explicitly linked to an unchanged estimate line and uses the same currency. Unlinked costs, changed scopes, removed estimate lines, and currency mismatches are labelled without a variance; no costs are allocated and no currency is converted.
+
+Costs and evidence links stay in the Hub's existing browser-local store and backup/migration path. No taxes/VAT, overhead, retention, markup, margin, exchange rate, market price, or profit are inferred. Cost summaries are estimates/records, not accounting advice or verified financial statements.
+
+### Phase 10 materials requests and deliveries
+
+The Hub can keep a project-linked materials request log with the item, user-entered quantity and unit, optional needed-by date, purpose/site notes, and optional supplier/reference. Requests move through requested, ordered, partially received, received, or cancelled; received quantities and dated status history can be corrected. A request can be explicitly linked to an estimate line, evidence file, or actual cost. The Hub does not infer a supplier, purchase, quantity, or cost and does not create purchase orders or inventory.
+
+Materials requests, their status history, and selected links stay in the existing browser-local store and JSON backup/restore flow. Data is not uploaded or synchronized. Browser storage can be cleared or limited, so export and protect a backup in an approved local location.
 
 Start it with:
 
@@ -85,6 +103,8 @@ npm install
 npm run dev -- --port 3003
 ```
 
-Open [http://localhost:3003](http://localhost:3003). Hub project and record metadata remains in browser local storage. It does not upload or synchronize records. Save a concise reviewed result from an existing demo into the Hub manually; source PDFs and original images remain in their separate demo sessions or approved local file storage.
+Open [http://localhost:3003](http://localhost:3003). Project and evidence metadata remain in browser local storage; file bytes use IndexedDB. Existing Phase 5 (`v1`), Phase 6 (`v2`), Phase 7 (`v3`), Phase 8 (`v4`), and Phase 9 (`v5`) data migrate in place to the current schema `v6` while preserving projects, records, estimates, costs, materials requests, timeline items, and evidence metadata. A backup includes selected evidence files as base64 data in JSON and restores them offline; backups are limited to 75 MB, and the evidence library is limited to 50 MB total, 10 MB per file, and 200 files. Only JPEG, PNG, WebP, PDF, and UTF-8 text files are accepted. Browser storage may be cleared, quota-limited, or unavailable, so keep an exported backup in an approved local location. The Hub does not upload, sync, authenticate, or interpret photos/files. It does not include OCR.
+
+All four apps share a warm-neutral, Uganda-inspired color system and a light/dark toggle. The initial theme follows the device preference; choosing light or dark saves that choice in the browser. The in-app **Color guide** explains the accent and status meanings. These tools prepare drafts and work records for qualified human review; Conya does not provide or arrange construction services.
 
 The existing GitHub Copilot issue automation is paused. It only triggers on issues a maintainer manually labels; this Phase 4 workflow does not enable or run it.
