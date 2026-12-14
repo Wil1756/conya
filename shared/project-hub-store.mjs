@@ -7,11 +7,12 @@ export function createProjectId() {
 
 export function createStore(initial = {}) {
   return {
-    version: 3,
+    version: 4,
     projects: Array.isArray(initial.projects) ? initial.projects : [],
     records: Array.isArray(initial.records) ? initial.records : [],
     activities: Array.isArray(initial.activities) ? initial.activities : [],
     evidence: Array.isArray(initial.evidence) ? initial.evidence : [],
+    estimates: Array.isArray(initial.estimates) ? initial.estimates : [],
   };
 }
 
@@ -22,7 +23,7 @@ export function migrateStore(value) {
   if (!Array.isArray(value.projects) || !Array.isArray(value.records)) {
     throw new Error("Invalid project Hub data.");
   }
-  if (value.version !== 1 && value.version !== 2 && value.version !== 3) {
+  if (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== 4) {
     throw new Error("Unsupported project Hub data version.");
   }
   if (value.version === 2 && !Array.isArray(value.activities)) {
@@ -31,14 +32,19 @@ export function migrateStore(value) {
   if (value.version === 3 && (!Array.isArray(value.activities) || !Array.isArray(value.evidence))) {
     throw new Error("Invalid project Hub evidence data.");
   }
+  if (value.version === 4 && (!Array.isArray(value.activities) || !Array.isArray(value.evidence) || !Array.isArray(value.estimates))) {
+    throw new Error("Invalid project Hub estimate data.");
+  }
   const store = {
-    version: 3,
+    version: 4,
     projects: value.projects,
     records: value.records,
     activities: value.version === 1 ? [] : value.activities,
-    evidence: value.version === 3 ? value.evidence : [],
+    evidence: value.version >= 3 ? value.evidence : [],
+    estimates: value.version === 4 ? value.estimates : [],
   };
   validateEvidenceLinks(store);
+  validateStoredEstimates(store);
   return store;
 }
 
@@ -196,6 +202,175 @@ export function getProject(store, projectId) {
   return store.projects.find((project) => project.id === projectId) ?? null;
 }
 
+const MAX_ESTIMATE_LINES = 100;
+const MAX_ESTIMATE_MINOR_UNITS = BigInt(Number.MAX_SAFE_INTEGER);
+
+function currencyFractionDigits(currency) {
+  if (typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) {
+    throw new Error("Choose a three-letter currency code.");
+  }
+  try {
+    return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
+  } catch {
+    throw new Error("Choose a currency code supported by this browser.");
+  }
+}
+
+function parseDecimal(value, label) {
+  if (typeof value !== "string" || !/^\d{1,12}(?:\.\d{1,6})?$/.test(value.trim())) {
+    throw new Error(`${label} must be a non-negative number with up to 6 decimal places.`);
+  }
+  const [whole, fraction = ""] = value.trim().split(".");
+  return { coefficient: BigInt(`${whole}${fraction}`), scale: fraction.length };
+}
+
+function roundedProductMinor(quantity, unitRate, fractionDigits) {
+  const quantityValue = parseDecimal(quantity, "Quantity");
+  const rateValue = parseDecimal(unitRate, "Unit rate");
+  if (quantityValue.coefficient <= 0n) throw new Error("Quantity must be greater than zero.");
+  const product = quantityValue.coefficient * rateValue.coefficient;
+  const decimalPlaces = quantityValue.scale + rateValue.scale;
+  const divisorPower = decimalPlaces - fractionDigits;
+  const rounded = divisorPower > 0
+    ? (product + (10n ** BigInt(divisorPower)) / 2n) / (10n ** BigInt(divisorPower))
+    : product * (10n ** BigInt(-divisorPower));
+  if (rounded > MAX_ESTIMATE_MINOR_UNITS) {
+    throw new Error("A line amount is too large to calculate safely.");
+  }
+  return rounded;
+}
+
+function validateEstimateDraft(input) {
+  if (!input || typeof input !== "object") throw new Error("Estimate details are missing.");
+  const title = typeof input.title === "string" ? input.title.trim() : "";
+  if (!title || title.length > 200) throw new Error("Estimate title must be 1–200 characters.");
+  const currency = typeof input.currency === "string" ? input.currency.trim().toUpperCase() : "";
+  const fractionDigits = currencyFractionDigits(currency);
+  if (!Array.isArray(input.items) || input.items.length < 1 || input.items.length > MAX_ESTIMATE_LINES) {
+    throw new Error(`Add 1–${MAX_ESTIMATE_LINES} estimate line items.`);
+  }
+  const itemIds = new Set();
+  const items = input.items.map((item) => {
+    if (!item || typeof item !== "object") throw new Error("Estimate line item is invalid.");
+    const description = typeof item.description === "string" ? item.description.trim() : "";
+    const unit = typeof item.unit === "string" ? item.unit.trim() : "";
+    if (!description || description.length > 500) throw new Error("Each line needs a description of 1–500 characters.");
+    if (!unit || unit.length > 30) throw new Error("Each line needs a unit of 1–30 characters.");
+    const quantity = typeof item.quantity === "string" ? item.quantity.trim() : "";
+    const unitRate = typeof item.unitRate === "string" ? item.unitRate.trim() : "";
+    const amountMinor = roundedProductMinor(quantity, unitRate, fractionDigits);
+    const id = typeof item.id === "string" && item.id.trim() ? item.id.trim() : createProjectId();
+    if (itemIds.has(id)) throw new Error("Estimate line identifiers must be unique.");
+    itemIds.add(id);
+    return { id, description, quantity, unit, unitRate, amountMinor: amountMinor.toString() };
+  });
+  const scope = typeof input.scope === "string" ? input.scope.trim() : "";
+  const exclusions = typeof input.exclusions === "string" ? input.exclusions.trim() : "";
+  const assumptions = typeof input.assumptions === "string" ? input.assumptions.trim() : "";
+  if (scope.length > 10_000 || exclusions.length > 10_000 || assumptions.length > 10_000) {
+    throw new Error("Scope, exclusions, and assumptions must each be 10,000 characters or fewer.");
+  }
+  const totalMinor = items.reduce((total, item) => total + BigInt(item.amountMinor), 0n);
+  if (totalMinor > MAX_ESTIMATE_MINOR_UNITS) throw new Error("The estimate total is too large to calculate safely.");
+  return { title, currency, items, scope, exclusions, assumptions, totalMinor: totalMinor.toString() };
+}
+
+function validateStoredEstimates(store) {
+  if (!Array.isArray(store.estimates)) throw new Error("Invalid project Hub estimate data.");
+  const estimateIds = new Set();
+  for (const estimate of store.estimates) {
+    if (
+      !estimate ||
+      typeof estimate !== "object" ||
+      typeof estimate.id !== "string" ||
+      !estimate.id ||
+      estimateIds.has(estimate.id) ||
+      typeof estimate.projectId !== "string" ||
+      typeof estimate.createdAt !== "string" ||
+      typeof estimate.updatedAt !== "string" ||
+      estimate.status !== "draft"
+    ) {
+      throw new Error("Invalid project Hub estimate.");
+    }
+    if (!getProject(store, estimate.projectId)) throw new Error("Estimate must belong to an existing project.");
+    if (!Array.isArray(estimate.items) || estimate.items.some((item) =>
+      !item ||
+      typeof item.id !== "string" ||
+      !item.id.trim() ||
+      typeof item.amountMinor !== "string"
+    )) {
+      throw new Error("Invalid stored estimate line item.");
+    }
+    const validated = validateEstimateDraft(estimate);
+    if (
+      typeof estimate.totalMinor !== "string" ||
+      estimate.totalMinor !== validated.totalMinor ||
+      estimate.items.some((item, index) => item.amountMinor !== validated.items[index].amountMinor)
+    ) {
+      throw new Error("Stored estimate totals do not match its line items.");
+    }
+    estimateIds.add(estimate.id);
+  }
+}
+
+export function calculateEstimate(input) {
+  const validated = validateEstimateDraft(input);
+  return {
+    currency: validated.currency,
+    fractionDigits: currencyFractionDigits(validated.currency),
+    items: validated.items.map((item) => ({ ...item, amountMinor: BigInt(item.amountMinor) })),
+    totalMinor: BigInt(validated.totalMinor),
+  };
+}
+
+export function formatEstimateCurrency(amountMinor, currency) {
+  const fractionDigits = currencyFractionDigits(currency);
+  const amount = typeof amountMinor === "bigint" ? amountMinor : BigInt(amountMinor);
+  if (amount > MAX_ESTIMATE_MINOR_UNITS || amount < -MAX_ESTIMATE_MINOR_UNITS) {
+    throw new Error("The amount is too large to display safely.");
+  }
+  return new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency,
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(Number(amount) / (10 ** fractionDigits));
+}
+
+export function addEstimate(store, input) {
+  if (!input || typeof input !== "object") throw new Error("Estimate details are missing.");
+  if (!getProject(store, input.projectId)) throw new Error("Project was not found.");
+  const details = validateEstimateDraft(input);
+  const id = typeof input.id === "string" && input.id.trim() ? input.id.trim() : createProjectId();
+  const estimate = {
+    id,
+    projectId: input.projectId,
+    ...details,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    status: "draft",
+  };
+  if (store.estimates.some((item) => item.id === estimate.id)) throw new Error("Estimate identifier already exists.");
+  return { store: { ...store, estimates: [estimate, ...store.estimates] }, estimate };
+}
+
+export function updateEstimate(store, estimateId, input) {
+  const current = store.estimates.find((item) => item.id === estimateId);
+  if (!current) throw new Error("Estimate was not found.");
+  const details = validateEstimateDraft(input);
+  const estimate = { ...current, ...details, updatedAt: new Date().toISOString() };
+  return {
+    store: { ...store, estimates: store.estimates.map((item) => item.id === estimateId ? estimate : item) },
+    estimate,
+  };
+}
+
+export function estimatesForProject(store, projectId) {
+  return store.estimates
+    .filter((estimate) => estimate.projectId === projectId)
+    .sort((a, b) => (b.updatedAt || b.createdAt || "").localeCompare(a.updatedAt || a.createdAt || ""));
+}
+
 export function addProject(store, input) {
   const project = {
     id: createProjectId(),
@@ -320,6 +495,12 @@ export function timelineForProject(store, projectId) {
       id: activity.id,
       date: activity.dueDate || activity.createdAt || "",
       activity,
+    })),
+    ...estimatesForProject(store, projectId).map((estimate) => ({
+      kind: "estimate",
+      id: estimate.id,
+      date: estimate.updatedAt || estimate.createdAt || "",
+      estimate,
     })),
   ];
   return entries.sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));

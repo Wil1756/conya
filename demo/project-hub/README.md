@@ -1,6 +1,6 @@
 # Conya Project Hub
 
-The Project Hub is a browser-local civil/site-supervisor workspace for project records, follow-ups, and selected source evidence. It is an original, focused workflow tool; it does not upload, sync, authenticate, interpret files, or provide OCR.
+The Project Hub is a browser-local civil/site-supervisor workspace for project records, follow-ups, selected source evidence, and project-linked estimate drafts. It does not upload, sync, authenticate, interpret files, or provide OCR.
 
 ## Run locally
 
@@ -38,8 +38,14 @@ The files are available offline in the same browser profile. They are not upload
 
 ## Migration and backup
 
-Phase 5 (`v1`) and Phase 6 (`v2`) Hub data migrate to the current schema while preserving existing projects, records, and timeline items. Migration does not discard v3 evidence metadata. If file bytes are missing, the Hub reports the missing items rather than treating the metadata as a complete file.
+Phase 5 (`v1`), Phase 6 (`v2`), and Phase 7 (`v3`) Hub data migrate to the current schema while preserving existing projects, records, timeline items, and evidence metadata. Estimate drafts use schema v4. If file bytes are missing, the Hub reports the missing items rather than treating the metadata as a complete file.
 
 **Export backup** produces JSON containing all project data and the selected files' binary contents (base64). **Import backup** restores both the metadata and file bytes for offline use and replaces the current Hub data. Imports support older v1/v2 backups that contain no evidence files. Complete backups are limited to 75 MB; the library's 50 MB content cap keeps ordinary complete exports within that bound, though JSON encoding adds overhead. Protect backup files because they contain original source material.
 
 No hosted storage, server, sync, account, analytics, paid service, OCR, or image interpretation is used.
+
+## Estimate drafts
+
+Select **Create estimate** inside a project, enter a title, currency, and each work description, quantity, unit, and unit rate, then continue to review. UGX is the default; currency selection is saved per estimate. Decimal line calculations round to the currency's minor unit. Save only after reviewing the displayed total, scope, exclusions, and assumptions; saved estimates remain editable drafts in that project's timeline and are included in ordinary Hub backups.
+
+No price or productivity rate is looked up, suggested, or inferred. Taxes, VAT, contingencies, retention, markup, overhead, and margin are never added automatically; enter any applicable amount explicitly as an itemized line. Write scope, exclusions, and assumptions yourself. Verify quantities, rates, tax treatment, scope, and contractual terms with authorised staff. This draft is not accounting or legal advice, and Conya does not send, sign, approve, or submit estimates. Markdown download and browser print/save-to-PDF are manual exports.
