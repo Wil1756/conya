@@ -205,6 +205,8 @@ export default function Home() {
   const [newItem, setNewItem] = useState("");
   const [error, setError] = useState("");
   const [projectName, setProjectName] = useState("");
+  const [projectId, setProjectId] = useState("");
+  const [saveStatus, setSaveStatus] = useState("");
   const photoUrls = useRef(new Set<string>());
   const currentItems = checklists[checklistId];
   const checklistName = useMemo(
@@ -222,9 +224,21 @@ export default function Home() {
 
   useEffect(() => {
     const activePhotoUrls = photoUrls.current;
-    setProjectName(new URLSearchParams(window.location.search).get("project") ?? "");
+    const params = new URLSearchParams(window.location.search);
+    setProjectName(params.get("project") ?? "");
+    setProjectId(params.get("projectId") ?? "");
     setDate(localDate());
-    return () => activePhotoUrls.forEach((url) => URL.revokeObjectURL(url));
+    function receiveHubAck(event: MessageEvent) {
+      if (event.origin !== "http://localhost:3003") return;
+      if (event.data?.channel !== "conya-project-hub" || event.data?.version !== 1) return;
+      if (event.data.type === "project-record-saved") setSaveStatus("Saved to Project Hub.");
+      if (event.data.type === "project-record-save-rejected") setSaveStatus(event.data.error || "The Project Hub rejected the save.");
+    }
+    window.addEventListener("message", receiveHubAck);
+    return () => {
+      activePhotoUrls.forEach((url) => URL.revokeObjectURL(url));
+      window.removeEventListener("message", receiveHubAck);
+    };
   }, []);
 
   function updateItem(itemId: string, update: (item: ChecklistItem) => ChecklistItem) {
@@ -327,6 +341,37 @@ export default function Home() {
   function onPhotosSelected(itemId: string, event: ChangeEvent<HTMLInputElement>) {
     if (event.target.files) addPhotos(itemId, event.target.files);
     event.target.value = "";
+  }
+
+  function saveToProjectHub() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("hubOrigin") !== "http://localhost:3003" || !projectId || !window.opener) {
+      setSaveStatus("Open this workflow from the Project Hub to enable direct saving.");
+      return;
+    }
+    const openItems = currentItems
+      .filter((item) => item.status !== "verified-complete")
+      .map((item) => `${STATUS_LABELS[item.status]}: ${item.title}${item.notes.trim() ? ` — ${item.notes.trim()}` : ""}`);
+    const summary = [
+      `Date: ${date || "Not provided"}`,
+      `Site / location: ${site.trim() || "Not provided"}`,
+      `Checklist: ${checklistName}`,
+      `Status count: ${counts.verified} verified, ${counts.suggested} suggested complete, ${counts.action} needs action, ${counts.unchecked} not checked`,
+      `Items for review or action:\n${openItems.length ? openItems.join("\n") : "All items are marked verified complete by the user."}`,
+    ].join("\n\n");
+    window.opener.postMessage({
+      channel: "conya-project-hub",
+      version: 1,
+      type: "project-record-save",
+      projectId,
+      record: {
+        type: "checklist",
+        title: `${checklistName} checklist — ${date || "draft"}`,
+        summary,
+        open: openItems.length > 0,
+      },
+    }, "http://localhost:3003");
+    setSaveStatus("Save request sent to the Project Hub.");
   }
 
   return (
@@ -479,6 +524,12 @@ export default function Home() {
           >
             Export Markdown summary
           </button>
+          {projectId && (
+            <button type="button" className="button full" onClick={saveToProjectHub}>
+              Save to Project Hub
+            </button>
+          )}
+          {saveStatus && <p className="export-note" role="status">{saveStatus}</p>}
           <p className="export-note">The export contains item notes and photo filenames, not the image files. This is a working record draft, not proof of regulatory or legal compliance.</p>
         </aside>
       </div>

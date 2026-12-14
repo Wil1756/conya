@@ -28,6 +28,8 @@ cd ../checklist && npm run dev -- --port 3002
 
 The Hub links these tools to `localhost` on those ports. It intentionally does not import images or source documents: retain original files separately. After reviewing a result in a demo, save a concise record in the Hub.
 
+Open each demo with **Open workflow** in the Hub. The demo sends a schema-validated `postMessage` result only to `http://localhost:3003`; the Hub accepts replies only from `http://localhost:3000`, `:3001`, or `:3002`, and only for an existing project ID. Use **Save to Project Hub** after review. If popups, the opener relationship, or local ports are unavailable, use the demo's Markdown export and the Hub's JSON backup/import fallback.
+
 ## Storage and backup
 
 Project and record metadata use `localStorage` under the key `conya-project-hub-v1`. It is not sent to a server, cloud service, model, or analytics system. Browser-local data can be lost if site data is cleared or a browser profile/device changes.
