@@ -41,7 +41,8 @@ Use the corresponding directory (`demo/checklist` or `demo/rfi-drafter`) to run 
 | --- | --- | --- |
 | Photo Report, local mode | Browser-only rules; no image interpretation, upload, or persistence. | No key or external AI service needed. Keep site facts and images local. |
 | Photo Report, optional AI mode | Sends selected notes/images from a server route to the provider you set, after explicit opt-in. | $0 on a free tier, but not private: free-tier content may be used to improve the provider's products. Use fake data only, or use local Ollama for real records. |
-| RFI / Variation Drafter | PDF/text extraction and deterministic templates run in the browser; no upload or persistence. | No API key, model, or external service. Verify every excerpt and draft before use. |
+| RFI / Variation Drafter, local mode | PDF/text extraction and deterministic templates run in the browser; no upload or persistence. | No API key, model, or external service. Verify every excerpt and draft before use. |
+| RFI / Variation Drafter, optional AI mode | Sends only the selected pages (max 5, 24,000 characters) and your notes from a server route to the provider you set, after explicit consent. | $0 on a free tier, but not private: free-tier content may be used to improve the provider's products. Use fake documents in the hosted demo, or local Ollama for real records. |
 | Civil Checklist | Notes, statuses, and local image previews stay in browser memory until the page closes or refreshes. | No API key or external service. Exported Markdown contains photo filenames, not image data. |
 | Weekly summary script | Reads exported `.md` files from a local folder; writes a new Markdown report. No network, AI, telemetry, database, or file upload. | Zero third-party service/dependency; existing outputs are not overwritten. Source exports and generated reports may contain confidential information, so keep them on an approved device and out of Git. |
 

@@ -1,6 +1,7 @@
 # Phase 2 — RFI and Variation Drafter AI layer: design for review
 
-Status: design only. No code yet. This follows Phase 1 in
+Status: built in `demo/rfi-drafter`. See [As built](#as-built) for the small
+differences from this plan. This follows Phase 1 in
 [`phase-1-ai-layer.md`](phase-1-ai-layer.md) and reuses its free provider order:
 Gemini free tier, then OpenRouter `:free`, then local Ollama. Local mode stays the
 default and the fallback.
@@ -224,6 +225,23 @@ Does not change:
 Commit after each step that passes a check, in the repo style: one focused commit,
 Conventional Commit subject, why in the body. Push the branch and open one pull
 request for Phase 2 when the code is ready.
+
+## As built
+
+- The draft field is `issue`, not `matter`. The existing editor, Markdown export,
+  and Project Hub already use `issue`, and the plan's first rule is that the
+  field names do not change.
+- The route returns `references` as `{ page, quote }`. The page maps `quote` to
+  the editor's `text` field, so the source list and export need no change.
+- The quote check is exact after whitespace is collapsed, and case-sensitive.
+  One page is cited once. A quote over 300 characters is dropped.
+- The route enforces the page count, the 6,000 characters per page, and the
+  24,000 characters in total. The browser shows the same count before consent.
+- Checks run: `npm run typecheck` and `npm run build` pass. `GET /api/draft`
+  returns `{"providers":[],"defaultProvider":null}` with no key. `POST` returns
+  503 with no provider, 400 for bad input, and 400 for an unknown provider.
+- Not checked: a real Gemini, OpenRouter, or Ollama call. No free key is set on
+  the build server.
 
 ## 6. Not in this phase
 
