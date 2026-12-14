@@ -4,10 +4,12 @@ import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "re
 import { mountThemeControls } from "../../../shared/theme-controls.mjs";
 import {
   COST_CATEGORIES,
+  MATERIAL_REQUEST_STATUSES,
   addProject,
   addActivity,
   addCost,
   addEstimate,
+  addMaterialRequest,
   addRecord,
   archiveCost,
   activitiesForProject,
@@ -22,11 +24,13 @@ import {
   evidenceByteCount,
   evidenceForActivity,
   evidenceForCost,
+  evidenceForMaterialRequest,
   evidenceForProject,
   evidenceForRecord,
   formatEstimateCurrency,
   isActivityOverdue,
   migrateStore,
+  materialRequestsForProject,
   openItemsForProject,
   removeEvidence,
   recordsForProject,
@@ -35,6 +39,7 @@ import {
   updateActivity,
   updateCost,
   updateEstimate,
+  updateMaterialRequest,
   updateEvidenceLink,
   updateRecord,
   validateEvidenceBackup,
@@ -95,6 +100,7 @@ type HubEvidence = {
   recordId: string;
   activityId: string;
   costId: string;
+  materialRequestId: string;
   fileName: string;
   mimeType: string;
   size: number;
@@ -144,6 +150,28 @@ type HubCost = {
   updatedAt: string;
 };
 
+type MaterialRequestStatus = "requested" | "ordered" | "partially-received" | "received" | "cancelled";
+type HubMaterialRequest = {
+  id: string;
+  projectId: string;
+  item: string;
+  quantity: string;
+  unit: string;
+  neededBy: string;
+  purpose: string;
+  supplier: string;
+  reference: string;
+  status: MaterialRequestStatus;
+  receivedQuantity: string;
+  estimateId: string;
+  estimateLineId: string;
+  estimateLineDescription: string;
+  costId: string;
+  statusHistory: { status: MaterialRequestStatus; date: string; receivedQuantity: string; note: string }[];
+  createdAt: string;
+  updatedAt: string;
+};
+
 type Store = {
   version: number;
   projects: Project[];
@@ -152,12 +180,14 @@ type Store = {
   evidence: HubEvidence[];
   estimates: HubEstimate[];
   costs: HubCost[];
+  materialRequests: HubMaterialRequest[];
 };
 type TimelineEntry =
   | { kind: "record"; id: string; date: string; record: HubRecord }
   | { kind: "activity"; id: string; date: string; activity: HubActivity }
   | { kind: "estimate"; id: string; date: string; estimate: HubEstimate }
-  | { kind: "cost"; id: string; date: string; cost: HubCost };
+  | { kind: "cost"; id: string; date: string; cost: HubCost }
+  | { kind: "material-request"; id: string; date: string; materialRequest: HubMaterialRequest };
 type TimelineFilter = "all" | "open" | "overdue" | "complete";
 
 const STORAGE_KEY = "conya-project-hub-v1";
@@ -173,6 +203,14 @@ const recordLabels: Record<HubRecord["type"], string> = {
   rfi: "RFI draft",
   variation: "Variation draft",
   checklist: "Civil checklist",
+};
+
+const materialStatusLabels: Record<MaterialRequestStatus, string> = {
+  requested: "Requested",
+  ordered: "Ordered",
+  "partially-received": "Partially received",
+  received: "Received",
+  cancelled: "Cancelled",
 };
 
 function formatDate(value?: string) {
@@ -253,6 +291,21 @@ export default function Home() {
   const [costVendor, setCostVendor] = useState("");
   const [costReference, setCostReference] = useState("");
   const [costEstimateLink, setCostEstimateLink] = useState("");
+  const [showMaterialRequestForm, setShowMaterialRequestForm] = useState(false);
+  const [editingMaterialRequestId, setEditingMaterialRequestId] = useState("");
+  const [materialItem, setMaterialItem] = useState("");
+  const [materialQuantity, setMaterialQuantity] = useState("");
+  const [materialUnit, setMaterialUnit] = useState("");
+  const [materialNeededBy, setMaterialNeededBy] = useState("");
+  const [materialPurpose, setMaterialPurpose] = useState("");
+  const [materialSupplier, setMaterialSupplier] = useState("");
+  const [materialReference, setMaterialReference] = useState("");
+  const [materialStatus, setMaterialStatus] = useState<MaterialRequestStatus>("requested");
+  const [materialReceivedQuantity, setMaterialReceivedQuantity] = useState("0");
+  const [materialStatusDate, setMaterialStatusDate] = useState("");
+  const [materialStatusNote, setMaterialStatusNote] = useState("");
+  const [materialEstimateLink, setMaterialEstimateLink] = useState("");
+  const [materialCostId, setMaterialCostId] = useState("");
   const latestStore = useRef(store);
   latestStore.current = store;
   const activeObjectUrls = useRef(new Set<string>());
@@ -399,6 +452,10 @@ export default function Home() {
     () => selectedProject ? costsForProject(store, selectedProject.id) as HubCost[] : [],
     [store, selectedProject],
   );
+  const projectMaterialRequests = useMemo(
+    () => selectedProject ? materialRequestsForProject(store, selectedProject.id) as HubMaterialRequest[] : [],
+    [store, selectedProject],
+  );
   const projectCostSummary = useMemo(
     () => selectedProject ? costSummaryForProject(store, selectedProject.id) : [],
     [store, selectedProject],
@@ -426,6 +483,10 @@ export default function Home() {
     if (timelineFilter === "all") return true;
     if (timelineFilter === "overdue") return entry.kind === "activity" && isActivityOverdue(entry.activity);
     if (entry.kind === "cost" || entry.kind === "estimate") return false;
+    if (entry.kind === "material-request") {
+      const complete = entry.materialRequest.status === "received" || entry.materialRequest.status === "cancelled";
+      return timelineFilter === "open" ? !complete : timelineFilter === "complete" && complete;
+    }
     if (entry.kind === "record") return timelineFilter === "open" ? entry.record.open : !entry.record.open;
     if (entry.kind === "activity") return timelineFilter === "open" ? entry.activity.status === "open" : entry.activity.status === "complete";
     return false;
@@ -465,6 +526,7 @@ export default function Home() {
     setStore(result.store as Store);
     setSelectedProjectId(result.project.id);
     setEvidenceLinkTarget("");
+    resetMaterialRequestForm();
     setProjectName("");
     setProjectLocation("");
     setProjectStatus("active");
@@ -753,6 +815,95 @@ export default function Home() {
     }
   }
 
+  function resetMaterialRequestForm() {
+    setShowMaterialRequestForm(false);
+    setEditingMaterialRequestId("");
+    setMaterialItem("");
+    setMaterialQuantity("");
+    setMaterialUnit("");
+    setMaterialNeededBy("");
+    setMaterialPurpose("");
+    setMaterialSupplier("");
+    setMaterialReference("");
+    setMaterialStatus("requested");
+    setMaterialReceivedQuantity("0");
+    setMaterialStatusDate("");
+    setMaterialStatusNote("");
+    setMaterialEstimateLink("");
+    setMaterialCostId("");
+  }
+
+  function startMaterialRequest() {
+    resetMaterialRequestForm();
+    setMaterialStatusDate(localDateValue());
+    setShowMaterialRequestForm(true);
+    setError("");
+    setNotice("");
+  }
+
+  function editMaterialRequest(request: HubMaterialRequest) {
+    setEditingMaterialRequestId(request.id);
+    setMaterialItem(request.item);
+    setMaterialQuantity(request.quantity);
+    setMaterialUnit(request.unit);
+    setMaterialNeededBy(request.neededBy);
+    setMaterialPurpose(request.purpose);
+    setMaterialSupplier(request.supplier);
+    setMaterialReference(request.reference);
+    setMaterialStatus(request.status);
+    setMaterialReceivedQuantity(request.receivedQuantity);
+    setMaterialStatusDate(localDateValue());
+    setMaterialStatusNote("");
+    setMaterialEstimateLink(request.estimateId ? `${request.estimateId}|${request.estimateLineId}` : "");
+    setMaterialCostId(request.costId);
+    setShowMaterialRequestForm(true);
+    setError("");
+    setNotice("");
+    window.setTimeout(() => document.getElementById("materials-requests")?.scrollIntoView({ behavior: "smooth" }), 0);
+  }
+
+  function saveMaterialRequest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    if (!selectedProject) {
+      setError("Select or create a project first.");
+      return;
+    }
+    const [estimateId = "", estimateLineId = ""] = materialEstimateLink.split("|", 2);
+    try {
+      const input = {
+        projectId: selectedProject.id,
+        item: materialItem,
+        quantity: materialQuantity,
+        unit: materialUnit,
+        neededBy: materialNeededBy,
+        purpose: materialPurpose,
+        supplier: materialSupplier,
+        reference: materialReference,
+        status: materialStatus,
+        receivedQuantity: materialReceivedQuantity,
+        statusDate: materialStatusDate,
+        statusNote: materialStatusNote,
+        estimateId,
+        estimateLineId,
+        costId: materialCostId,
+      };
+      if (editingMaterialRequestId) {
+        const result = updateMaterialRequest(store, editingMaterialRequestId, input);
+        setStore(result.store as Store);
+        setNotice("Materials request corrected in project history.");
+      } else {
+        const result = addMaterialRequest(store, input);
+        setStore(result.store as Store);
+        setNotice("Materials request saved to this project.");
+      }
+      resetMaterialRequestForm();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Materials request could not be saved.");
+    }
+  }
+
   function exportEstimate(estimate: HubEstimate) {
     const markdown = [
       `# Estimate draft: ${estimate.title}`,
@@ -855,6 +1006,7 @@ export default function Home() {
           recordId: targetType === "record" ? targetId : "",
           activityId: targetType === "activity" ? targetId : "",
           costId: targetType === "cost" ? targetId : "",
+          materialRequestId: targetType === "materials" ? targetId : "",
           ...metadata,
         });
         checkedStore = result.store as Store;
@@ -872,6 +1024,7 @@ export default function Home() {
           recordId: item.evidence.recordId,
           activityId: item.evidence.activityId,
           costId: item.evidence.costId,
+          materialRequestId: item.evidence.materialRequestId,
           ...item.metadata,
         });
         nextStore = result.store as Store;
@@ -924,6 +1077,7 @@ export default function Home() {
         recordId: targetType === "record" ? targetId : "",
         activityId: targetType === "activity" ? targetId : "",
         costId: targetType === "cost" ? targetId : "",
+        materialRequestId: targetType === "materials" ? targetId : "",
       }) as Store;
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextStore));
       setStore(nextStore);
@@ -937,6 +1091,7 @@ export default function Home() {
     if (entry.recordId) return `record:${entry.recordId}`;
     if (entry.activityId) return `activity:${entry.activityId}`;
     if (entry.costId) return `cost:${entry.costId}`;
+    if (entry.materialRequestId) return `materials:${entry.materialRequestId}`;
     return "";
   }
 
@@ -947,6 +1102,8 @@ export default function Home() {
     if (activity) return `Follow-up: ${activity.title}`;
     const cost = projectCosts.find((item) => item.id === entry.costId);
     if (cost) return `Cost: ${cost.description}`;
+    const request = projectMaterialRequests.find((item) => item.id === entry.materialRequestId);
+    if (request) return `Materials request: ${request.item}`;
     return "Not linked";
   }
 
@@ -1113,6 +1270,7 @@ export default function Home() {
                   setSelectedProjectId(project.id);
                   setEvidenceLinkTarget("");
                   resetCostForm();
+                  resetMaterialRequestForm();
                 }}
                 aria-pressed={project.id === selectedProjectId}
               >
@@ -1135,7 +1293,7 @@ export default function Home() {
                   </p>
                   <p className="muted">Keep project records, follow-ups, and selected source files together in this browser. Conya prepares work records only; it does not provide or arrange construction services. Have a qualified project professional review records before relying on them.</p>
                 </div>
-                <span className="badge">{projectRecords.length} records · {projectEstimates.length} estimates · {projectCosts.length} actual costs</span>
+                <span className="badge">{projectRecords.length} records · {projectMaterialRequests.length} materials requests · {projectEstimates.length} estimates · {projectCosts.length} actual costs</span>
               </div>
 
               {notice && <div className="notice" role="status">{notice}</div>}
@@ -1435,6 +1593,187 @@ export default function Home() {
                 )}
               </section>
 
+              <section className="card materials-section" id="materials-requests">
+                <div className="timeline-heading">
+                  <div>
+                    <h2>Materials requests</h2>
+                    <p className="muted">Track what the site needs and what has arrived. This is a request log, not an order or inventory system.</p>
+                  </div>
+                  {!showMaterialRequestForm && (
+                    <button className="button" type="button" disabled={!hydrated || evidenceBusy} onClick={startMaterialRequest}>Add materials request</button>
+                  )}
+                </div>
+
+                {showMaterialRequestForm && (
+                  <form className="form materials-form" onSubmit={saveMaterialRequest}>
+                    <h3>{editingMaterialRequestId ? "Correct materials request" : "New materials request"}</h3>
+                    <div className="form-row">
+                      <label>
+                        Material or item
+                        <input required maxLength={200} value={materialItem} onChange={(event) => setMaterialItem(event.target.value)} placeholder="e.g. 32 mm aggregate" />
+                      </label>
+                      <div className="form-row material-quantity">
+                        <label>
+                          Quantity
+                          <input required inputMode="decimal" value={materialQuantity} onChange={(event) => setMaterialQuantity(event.target.value)} placeholder="e.g. 4" />
+                        </label>
+                        <label>
+                          Unit
+                          <input required maxLength={30} value={materialUnit} onChange={(event) => setMaterialUnit(event.target.value)} placeholder="bags, m³, each" />
+                        </label>
+                      </div>
+                    </div>
+                    <div className="form-row">
+                      <label>
+                        Needed by (optional)
+                        <input type="date" value={materialNeededBy} onChange={(event) => setMaterialNeededBy(event.target.value)} />
+                      </label>
+                      <label>
+                        Status
+                        <select
+                          value={materialStatus}
+                          disabled={!editingMaterialRequestId}
+                          onChange={(event) => {
+                            const nextStatus = event.target.value as MaterialRequestStatus;
+                            setMaterialStatus(nextStatus);
+                            if (nextStatus === "received") setMaterialReceivedQuantity(materialQuantity);
+                            else if (nextStatus === "requested" || nextStatus === "ordered") setMaterialReceivedQuantity("0");
+                          }}
+                        >
+                          {MATERIAL_REQUEST_STATUSES.map((status) => (
+                            <option key={status} value={status}>{materialStatusLabels[status as MaterialRequestStatus]}</option>
+                          ))}
+                        </select>
+                        {!editingMaterialRequestId && <small className="muted">A new request starts as Requested.</small>}
+                      </label>
+                    </div>
+                    {(materialStatus === "partially-received" || materialStatus === "received" || materialStatus === "cancelled") && (
+                      <label>
+                        Quantity received
+                        <input required inputMode="decimal" value={materialReceivedQuantity} onChange={(event) => setMaterialReceivedQuantity(event.target.value)} placeholder="Enter quantity received" />
+                      </label>
+                    )}
+                    {editingMaterialRequestId && (
+                      <label>
+                        Status date
+                        <input required type="date" value={materialStatusDate} onChange={(event) => setMaterialStatusDate(event.target.value)} />
+                      </label>
+                    )}
+                    {editingMaterialRequestId && (
+                      <label>
+                        Status note (optional)
+                        <input maxLength={500} value={materialStatusNote} onChange={(event) => setMaterialStatusNote(event.target.value)} placeholder="Reason for an update or correction" />
+                      </label>
+                    )}
+                    <label>
+                      Purpose or site notes (optional)
+                      <textarea maxLength={1000} value={materialPurpose} onChange={(event) => setMaterialPurpose(event.target.value)} placeholder="What work is this for? Add any clear site instructions." />
+                    </label>
+                    <div className="form-row">
+                      <label>
+                        Supplier (optional)
+                        <input maxLength={200} value={materialSupplier} onChange={(event) => setMaterialSupplier(event.target.value)} placeholder="Only if already known" />
+                      </label>
+                      <label>
+                        Reference (optional)
+                        <input maxLength={200} value={materialReference} onChange={(event) => setMaterialReference(event.target.value)} placeholder="Your local reference" />
+                      </label>
+                    </div>
+                    <label>
+                      Link to an estimate line (optional)
+                      <select value={materialEstimateLink} onChange={(event) => setMaterialEstimateLink(event.target.value)}>
+                        <option value="">Not linked to an estimate</option>
+                        {projectEstimates.map((estimate) => (
+                          <optgroup key={estimate.id} label={`${estimate.title} · ${estimate.currency}`}>
+                            <option value={`${estimate.id}|`}>Estimate only — no line link</option>
+                            {estimate.items.map((line) => (
+                              <option key={line.id} value={`${estimate.id}|${line.id}`}>{line.description} · {line.unit}</option>
+                            ))}
+                          </optgroup>
+                        ))}
+                        {editingMaterialRequestId && (() => {
+                          const oldRequest = projectMaterialRequests.find((request) => request.id === editingMaterialRequestId);
+                          const oldEstimate = projectEstimates.find((estimate) => estimate.id === oldRequest?.estimateId);
+                          const oldLine = oldEstimate?.items.find((line) => line.id === oldRequest?.estimateLineId);
+                          return oldRequest?.estimateLineId && !oldLine ? (
+                            <option value={`${oldRequest.estimateId}|${oldRequest.estimateLineId}`}>
+                              Previously linked line: {oldRequest.estimateLineDescription}
+                            </option>
+                          ) : null;
+                        })()}
+                      </select>
+                    </label>
+                    <label>
+                      Link to an actual cost (optional)
+                      <select value={materialCostId} onChange={(event) => setMaterialCostId(event.target.value)}>
+                        <option value="">No linked actual cost</option>
+                        {projectCosts.map((cost) => (
+                          <option key={cost.id} value={cost.id}>{cost.description} · {formatEstimateCurrency(BigInt(cost.amountMinor), cost.currency)}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <p className="muted materials-guidance">Evidence can be linked explicitly in Project evidence below. Conya does not create purchase orders, contact suppliers, or add costs.</p>
+                    <div className="workflow-actions">
+                      <button className="button" type="submit" disabled={!hydrated || evidenceBusy}>{editingMaterialRequestId ? "Save correction" : "Save request"}</button>
+                      <button className="button secondary" type="button" disabled={evidenceBusy} onClick={resetMaterialRequestForm}>Cancel</button>
+                    </div>
+                  </form>
+                )}
+
+                {projectMaterialRequests.length ? (
+                  <div className="record-list material-list">
+                    {projectMaterialRequests.map((request) => {
+                      const estimate = projectEstimates.find((item) => item.id === request.estimateId);
+                      const line = estimate?.items.find((item) => item.id === request.estimateLineId);
+                      const linkedCost = projectCosts.find((cost) => cost.id === request.costId);
+                      return (
+                        <article className="card material-request" key={request.id}>
+                          <div className="record-head">
+                            <strong>{request.item}</strong>
+                            <span className={`badge material-status material-status-${request.status}`}>{materialStatusLabels[request.status]}</span>
+                          </div>
+                          <p><strong>{request.quantity} {request.unit}</strong>{request.receivedQuantity !== "0" ? ` · ${request.receivedQuantity} received` : ""}</p>
+                          <small className="muted">
+                            Requested {formatDueDate(request.statusHistory[0]?.date)}
+                            {request.neededBy ? ` · Needed by ${formatDueDate(request.neededBy)}` : ""}
+                            {request.supplier ? ` · Supplier: ${request.supplier}` : ""}
+                            {request.reference ? ` · Ref: ${request.reference}` : ""}
+                          </small>
+                          {request.purpose && <p>{request.purpose}</p>}
+                          {(request.estimateId || request.costId) && (
+                            <p className="source-link">
+                              {request.estimateId
+                                ? `Estimate: ${line?.description || request.estimateLineDescription || estimate?.title || "Saved estimate"}`
+                                : ""}
+                              {request.estimateId && request.costId ? " · " : ""}
+                              {request.costId ? `Actual cost: ${linkedCost?.description ?? "Saved cost"}` : ""}
+                            </p>
+                          )}
+                          {renderEvidenceReferences(evidenceForMaterialRequest(store, request.id) as HubEvidence[])}
+                          <details className="material-history">
+                            <summary className="detail-summary">Status history ({request.statusHistory.length})</summary>
+                            <ol>
+                              {request.statusHistory.map((entry, index) => (
+                                <li key={`${request.id}-history-${index}`}>
+                                  <strong>{materialStatusLabels[entry.status]}</strong> · {formatDueDate(entry.date)}
+                                  {entry.receivedQuantity !== "0" ? ` · ${entry.receivedQuantity} received` : ""}
+                                  {entry.note ? ` · ${entry.note}` : ""}
+                                </li>
+                              ))}
+                            </ol>
+                          </details>
+                          <div className="workflow-actions">
+                            <button className="button secondary" type="button" disabled={evidenceBusy} onClick={() => editMaterialRequest(request)}>Edit / update status</button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="empty">No materials requests yet. Add only items and quantities confirmed by the site team.</div>
+                )}
+              </section>
+
               <section className="card cost-section" id="project-costs">
                 <div className="timeline-heading">
                   <div>
@@ -1611,7 +1950,7 @@ export default function Home() {
                 <div className="timeline-heading">
                   <div>
                     <h2>Project timeline</h2>
-                    <p className="muted">{projectActivities.length} milestones and follow-ups · {projectEstimates.length} estimate drafts · {projectCosts.length} actual cost entries · records are shown in date order</p>
+                    <p className="muted">{projectActivities.length} milestones and follow-ups · {projectMaterialRequests.length} materials requests · {projectEstimates.length} estimate drafts · {projectCosts.length} actual cost entries · records are shown in date order</p>
                   </div>
                   <label className="filter-label">
                     Show
@@ -1688,6 +2027,26 @@ export default function Home() {
                           </li>
                         );
                       }
+                      if (entry.kind === "material-request") {
+                        const request = entry.materialRequest;
+                        return (
+                          <li className="timeline-item" key={`materials-${request.id}`}>
+                            <span className="timeline-dot material-dot" aria-hidden="true" />
+                            <article className="timeline-card">
+                              <div className="record-head">
+                                <strong>{request.item}</strong>
+                                <span className={`badge material-status material-status-${request.status}`}>{materialStatusLabels[request.status]}</span>
+                              </div>
+                              <p className="muted">{formatDueDate(request.statusHistory.at(-1)?.date)} · {request.quantity} {request.unit}{request.receivedQuantity !== "0" ? ` · ${request.receivedQuantity} received` : ""}</p>
+                              {request.purpose && <p>{request.purpose}</p>}
+                              {renderEvidenceReferences(evidenceForMaterialRequest(store, request.id) as HubEvidence[])}
+                              <div className="workflow-actions">
+                                <button className="button secondary" type="button" disabled={evidenceBusy} onClick={() => editMaterialRequest(request)}>Edit / update status</button>
+                              </div>
+                            </article>
+                          </li>
+                        );
+                      }
                       const activity = entry.activity;
                       const overdue = isActivityOverdue(activity);
                       const source = projectRecords.find((record) => record.id === activity.recordId);
@@ -1751,6 +2110,11 @@ export default function Home() {
                           Actual cost: {cost.description}
                         </option>
                       ))}
+                      {projectMaterialRequests.map((request) => (
+                        <option key={`materials-${request.id}`} value={`materials:${request.id}`}>
+                          Materials request: {request.item}
+                        </option>
+                      ))}
                     </select>
                   </label>
                   <label>
@@ -1800,6 +2164,11 @@ export default function Home() {
                             {projectCosts.map((cost) => (
                               <option key={`evidence-cost-${cost.id}`} value={`cost:${cost.id}`}>
                                 Actual cost: {cost.description}
+                              </option>
+                            ))}
+                            {projectMaterialRequests.map((request) => (
+                              <option key={`evidence-materials-${request.id}`} value={`materials:${request.id}`}>
+                                Materials request: {request.item}
                               </option>
                             ))}
                           </select>

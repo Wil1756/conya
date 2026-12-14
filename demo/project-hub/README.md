@@ -1,6 +1,6 @@
 # Conya Project Hub
 
-The Project Hub is a browser-local civil/site-supervisor workspace for project records, follow-ups, selected source evidence, estimate drafts, and actual cost records. It does not upload, sync, authenticate, interpret files, or provide OCR.
+The Project Hub is a browser-local civil/site-supervisor workspace for project records, follow-ups, selected source evidence, estimate drafts, actual cost records, and materials requests/delivery history. It does not upload, sync, authenticate, interpret files, or provide OCR.
 
 ## Run locally
 
@@ -28,7 +28,7 @@ cd ../rfi-drafter && npm run dev -- --port 3001
 cd ../checklist && npm run dev -- --port 3002
 ```
 
-The Hub opens these tools with the selected project context. Their schema-validated `postMessage` record saves remain limited to the configured localhost ports and existing project IDs. Review the result in its workflow, save it to the Hub, then add selected evidence files from the Hub's **Project evidence** section. Files can be associated with that saved record or a project milestone/follow-up. A linked file reference is shown on the relevant record or timeline item.
+The Hub opens these tools with the selected project context. Their schema-validated `postMessage` record saves remain limited to the configured localhost ports and existing project IDs. Review the result in its workflow, save it to the Hub, then add selected evidence files from the Hub's **Project evidence** section. Files can be associated with that saved record, a project milestone/follow-up, an actual cost, or a materials request. A linked file reference is shown on the relevant record or timeline item.
 
 ## Evidence library and storage
 
@@ -38,7 +38,7 @@ The files are available offline in the same browser profile. They are not upload
 
 ## Migration and backup
 
-Phase 5 (`v1`), Phase 6 (`v2`), Phase 7 (`v3`), and Phase 8 (`v4`) Hub data migrate to the current schema while preserving existing projects, records, timeline items, estimates, and evidence metadata. Actual cost records use schema v5. If file bytes are missing, the Hub reports the missing items rather than treating the metadata as a complete file.
+Phase 5 (`v1`), Phase 6 (`v2`), Phase 7 (`v3`), Phase 8 (`v4`), and Phase 9 (`v5`) Hub data migrate to the current schema v6 while preserving existing projects, records, timeline items, estimates, costs, materials requests, and evidence metadata. If file bytes are missing, the Hub reports the missing items rather than treating the metadata as a complete file.
 
 **Export backup** produces JSON containing all project data and the selected files' binary contents (base64). **Import backup** restores both the metadata and file bytes for offline use and replaces the current Hub data. Imports support older v1/v2 backups that contain no evidence files. Complete backups are limited to 75 MB; the library's 50 MB content cap keeps ordinary complete exports within that bound, though JSON encoding adds overhead. Protect backup files because they contain original source material.
 
@@ -55,3 +55,9 @@ No price or productivity rate is looked up, suggested, or inferred. Taxes, VAT, 
 Select **Record actual cost** to enter a dated amount, category, description, currency, and optional vendor/reference. UGX is the initial currency; choose another supported currency when needed. Entries can be edited/corrected or archived and restored. Archived actuals stay in project history but are excluded from active totals. Link a selected receipt or other evidence file to a cost from the Project evidence section.
 
 Active totals are shown separately for each currency. A variance is available only for actual records explicitly linked to an unchanged saved-estimate line with the same currency. An estimate-level link, unlinked entry, changed/removed line, or currency mismatch is shown without a variance. Conya does not allocate unlinked costs, convert currencies, or infer taxes/VAT, overhead, retention, markup, margin, market prices, exchange rates, or profit. These summaries are project records, not accounting advice or verified financial statements.
+
+## Materials requests and delivery history
+
+Use **Add materials request** in a project to record an item the site needs, its quantity and unit, optional needed-by date, plain-language purpose, and optional supplier/reference. New requests start as **Requested**. Edit a request to record its status as Ordered, Partially received, Received, or Cancelled; partial and received statuses require a received quantity. Each status or received-quantity change has a date and appears in the request's status history. Corrected entries remain in the history rather than being silently replaced.
+
+Links are optional and user-selected: choose an estimate or estimate line, an existing actual cost, or associate evidence explicitly in **Project evidence**. The Hub does not infer a supplier, purchase, material quantity, delivery, price, or cost; it does not create purchase orders, contact suppliers, track stock/inventory, or act as accounting. Materials requests and their links/history are stored with project data in browser local storage and included in JSON backup/restore. They are not uploaded or synchronized. Browser data can be cleared or limited, so export and securely store a backup in an approved local location.

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   addCost,
+  addMaterialRequest,
   addActivity,
   addEstimate,
   addEvidence,
@@ -16,11 +17,13 @@ import {
   estimatesForProject,
   evidenceForActivity,
   evidenceForCost,
+  evidenceForMaterialRequest,
   evidenceForProject,
   evidenceForRecord,
   isActivityOverdue,
   formatEstimateCurrency,
   migrateStore,
+  materialRequestsForProject,
   openItemsForProject,
   recordsForProject,
   saveMessageToStore,
@@ -28,8 +31,10 @@ import {
   updateEvidenceLink,
   updateActivity,
   updateCost,
+  updateMaterialRequest,
   updateEstimate,
   updateRecord,
+  validateEvidenceBackup,
 } from "./project-hub-store.mjs";
 
 test("a project keeps records and open items in project context", () => {
@@ -136,7 +141,7 @@ test("v1 browser data migrates without losing projects or records", () => {
     records: [{ id: "r1", projectId: "p1", title: "Legacy record" }],
   };
   const migrated = migrateStore(legacy);
-  assert.equal(migrated.version, 5);
+  assert.equal(migrated.version, 6);
   assert.deepEqual(migrated.projects, legacy.projects);
   assert.deepEqual(migrated.records, legacy.records);
   assert.deepEqual(migrated.activities, []);
@@ -146,7 +151,7 @@ test("v1 browser data migrates without losing projects or records", () => {
     version: 2,
     activities: [{ id: "a1", projectId: "p1", title: "Legacy action" }],
   });
-  assert.equal(phaseSix.version, 5);
+  assert.equal(phaseSix.version, 6);
   assert.deepEqual(phaseSix.activities, [{ id: "a1", projectId: "p1", title: "Legacy action" }]);
   assert.deepEqual(phaseSix.evidence, []);
   assert.throws(() => migrateStore({ ...legacy, version: 99 }), /Unsupported/);
@@ -342,7 +347,7 @@ test("estimates persist, migrate with previous Hub versions, and appear on only 
     items: [{ id: "line-1", description: "Supply culvert", quantity: "14", unit: "m", unitRate: "25000" }],
   });
   const reloaded = migrateStore(JSON.parse(JSON.stringify(edited.store)));
-  assert.equal(reloaded.version, 5);
+  assert.equal(reloaded.version, 6);
   assert.equal(estimatesForProject(reloaded, first.project.id)[0].title, "Revised culvert proposal");
   assert.equal(estimatesForProject(reloaded, first.project.id)[0].totalMinor, "350000");
   assert.deepEqual(timelineForProject(reloaded, first.project.id).map((entry) => entry.kind), ["estimate"]);
@@ -435,19 +440,198 @@ test("costs can be corrected, archived, restored, linked to evidence, and persis
   const reloaded = migrateStore(JSON.parse(JSON.stringify(restored)));
   assert.equal(reloaded.costs[0].amountMinor, "55000");
   assert.equal(evidenceForCost(reloaded, created.cost.id).length, 1);
-  for (const version of [1, 2, 3, 4]) {
+  for (const version of [1, 2, 3, 4, 5]) {
     const old = {
       ...reloaded,
       version,
       activities: version === 1 ? undefined : reloaded.activities,
       evidence: version < 3 ? undefined : reloaded.evidence.map(({ costId, ...entry }) => entry),
       estimates: version < 4 ? undefined : reloaded.estimates,
-      costs: undefined,
+      costs: version < 5 ? undefined : reloaded.costs,
+      materialRequests: undefined,
     };
     const migrated = migrateStore(old);
-    assert.deepEqual(migrated.costs, []);
+    assert.deepEqual(migrated.costs, version < 5 ? [] : reloaded.costs);
     assert.equal(migrated.projects[0].id, project.project.id);
   }
+});
+
+test("materials requests validate quantities, dates, and partial receipt transitions", () => {
+  const project = addProject(createStore(), { name: "Materials site" });
+  const created = addMaterialRequest(project.store, {
+    projectId: project.project.id,
+    item: "Cement",
+    quantity: "10",
+    unit: "bags",
+    neededBy: "2026-12-20",
+    purpose: "Foundation blinding",
+    status: "requested",
+    receivedQuantity: "0",
+    statusDate: "2026-12-14",
+  });
+  const ordered = updateMaterialRequest(created.store, created.request.id, {
+    ...created.request,
+    status: "ordered",
+    statusDate: "2026-12-15",
+  });
+  const partial = updateMaterialRequest(ordered.store, created.request.id, {
+    ...created.request,
+    status: "partially-received",
+    receivedQuantity: "4.5",
+    statusDate: "2026-12-17",
+    statusNote: "First delivery checked on site",
+  });
+  assert.equal(partial.request.statusHistory.length, 3);
+  assert.equal(partial.request.statusHistory.at(-1).receivedQuantity, "4.5");
+  assert.throws(() => updateMaterialRequest(partial.store, created.request.id, {
+    ...partial.request,
+    quantity: "4.4",
+    receivedQuantity: "4",
+    statusDate: "2026-12-18",
+  }), /history cannot exceed the requested quantity/);
+  assert.throws(() => updateMaterialRequest(partial.store, created.request.id, {
+    ...partial.request,
+    status: "partially-received",
+    receivedQuantity: "10",
+    statusDate: "2026-12-18",
+  }), /less than the requested quantity/);
+  assert.throws(() => updateMaterialRequest(partial.store, created.request.id, {
+    ...partial.request,
+    status: "received",
+    receivedQuantity: "9",
+    statusDate: "2026-12-18",
+  }), /match the requested quantity/);
+
+  const received = updateMaterialRequest(partial.store, created.request.id, {
+    ...partial.request,
+    status: "received",
+    receivedQuantity: "10",
+    statusDate: "2026-12-18",
+  });
+  const corrected = updateMaterialRequest(received.store, created.request.id, {
+    ...received.request,
+    item: "Cement (corrected)",
+    status: "partially-received",
+    receivedQuantity: "8",
+    statusDate: "2026-12-19",
+    statusNote: "Corrected after recount",
+  });
+  assert.equal(corrected.request.item, "Cement (corrected)");
+  assert.equal(corrected.request.statusHistory.length, 5);
+  assert.equal(corrected.request.statusHistory.at(-1).note, "Corrected after recount");
+  assert.equal(materialRequestsForProject(corrected.store, project.project.id)[0].id, created.request.id);
+  assert.equal(timelineForProject(corrected.store, project.project.id).some((entry) => entry.kind === "material-request"), true);
+  assert.equal(migrateStore(JSON.parse(JSON.stringify(corrected.store))).materialRequests[0].receivedQuantity, "8");
+
+  assert.throws(() => addMaterialRequest(project.store, {
+    projectId: project.project.id, item: " ", quantity: "1", unit: "each", status: "requested", receivedQuantity: "0",
+  }), /1–200 characters/);
+  assert.throws(() => addMaterialRequest(project.store, {
+    projectId: project.project.id, item: "Sand", quantity: "0", unit: "m³", status: "requested", receivedQuantity: "0",
+  }), /greater than zero/);
+  assert.throws(() => addMaterialRequest(project.store, {
+    projectId: project.project.id, item: "Sand", quantity: "2", unit: "", status: "requested", receivedQuantity: "0",
+  }), /Unit must/);
+  assert.throws(() => addMaterialRequest(project.store, {
+    projectId: project.project.id, item: "Sand", quantity: "2", unit: "m³", neededBy: "2026-02-30", status: "requested", receivedQuantity: "0",
+  }), /valid needed-by date/);
+  assert.throws(() => addMaterialRequest(project.store, {
+    projectId: project.project.id, item: "Sand", quantity: "2", unit: "m³", status: "received", receivedQuantity: "1",
+  }), /match the requested quantity/);
+});
+
+test("materials requests link only to same-project estimate lines, actual costs, and evidence; v5 migration and backup keep links", () => {
+  const project = addProject(createStore(), { name: "Materials links" });
+  const otherProject = addProject(project.store, { name: "Separate site" });
+  const estimate = addEstimate(project.store, {
+    projectId: project.project.id,
+    title: "Concrete work",
+    currency: "UGX",
+    items: [{ id: "cement-line", description: "Cement for foundation", quantity: "10", unit: "bags", unitRate: "30000" }],
+  });
+  const cost = addCost(estimate.store, {
+    projectId: project.project.id,
+    date: "2026-12-14",
+    category: "Materials",
+    description: "Cement delivery receipt",
+    amount: "300000",
+    currency: "UGX",
+  });
+  const request = addMaterialRequest(cost.store, {
+    projectId: project.project.id,
+    item: "Cement",
+    quantity: "10",
+    unit: "bags",
+    status: "requested",
+    receivedQuantity: "0",
+    estimateId: estimate.estimate.id,
+    estimateLineId: "cement-line",
+    costId: cost.cost.id,
+    statusDate: "2026-12-14",
+  });
+  const evidence = addEvidence(request.store, {
+    projectId: project.project.id,
+    materialRequestId: request.request.id,
+    fileName: "delivery.pdf",
+    mimeType: "application/pdf",
+    size: 12,
+  });
+  const linkedStore = { ...evidence.store, projects: otherProject.store.projects };
+  assert.equal(evidenceForMaterialRequest(evidence.store, request.request.id).length, 1);
+  assert.throws(() => addMaterialRequest(linkedStore, {
+    projectId: project.project.id,
+    item: "Sand",
+    quantity: "1",
+    unit: "m³",
+    status: "requested",
+    receivedQuantity: "0",
+    estimateId: estimate.estimate.id,
+    estimateLineId: "missing-line",
+  }), /estimate line that is still available/);
+  assert.throws(() => addMaterialRequest(linkedStore, {
+    projectId: otherProject.project.id,
+    item: "Sand",
+    quantity: "1",
+    unit: "m³",
+    status: "requested",
+    receivedQuantity: "0",
+    estimateId: estimate.estimate.id,
+  }), /estimate must belong/);
+  assert.throws(() => addMaterialRequest(linkedStore, {
+    projectId: otherProject.project.id,
+    item: "Sand",
+    quantity: "1",
+    unit: "m³",
+    status: "requested",
+    receivedQuantity: "0",
+    costId: cost.cost.id,
+  }), /actual cost must belong/);
+  assert.throws(() => addEvidence(linkedStore, {
+    projectId: otherProject.project.id,
+    materialRequestId: request.request.id,
+    fileName: "foreign.pdf",
+    mimeType: "application/pdf",
+    size: 12,
+  }), /materials request must belong/);
+
+  const backup = JSON.parse(JSON.stringify({
+    ...evidence.store,
+    evidenceFiles: [{ id: evidence.store.evidence[0].id, fileName: "delivery.pdf", mimeType: "application/pdf", size: 12, data: "JVBERi0x" }],
+  }));
+  const restored = migrateStore(backup);
+  validateEvidenceBackup(restored, backup.evidenceFiles);
+  assert.equal(restored.materialRequests[0].estimateLineId, "cement-line");
+  assert.equal(restored.materialRequests[0].costId, cost.cost.id);
+  assert.equal(evidenceForMaterialRequest(restored, request.request.id).length, 1);
+
+  const phaseNine = migrateStore({
+    ...restored,
+    version: 5,
+    materialRequests: undefined,
+    evidence: restored.evidence.map(({ materialRequestId, ...entry }) => entry),
+  });
+  assert.deepEqual(phaseNine.materialRequests, []);
+  assert.equal(phaseNine.costs[0].id, cost.cost.id);
 });
 
 test("estimate comparisons require an explicit line link, unchanged scope, and matching currency", () => {
