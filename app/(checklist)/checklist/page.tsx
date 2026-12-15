@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
-import { mountThemeControls } from "../../../shared/theme-controls.mjs";
+import HeaderMenu from "../../_components/header-menu";
 import { serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
 
 type Status = "not-checked" | "suggested-complete" | "verified-complete" | "needs-action";
@@ -194,7 +194,6 @@ function downloadMarkdown(input: {
 }
 
 export default function Home() {
-  useEffect(() => mountThemeControls(), []);
   const [checklistId, setChecklistId] = useState<ChecklistId>("concrete-pour");
   const [checklists, setChecklists] = useState<Record<ChecklistId, ChecklistItem[]>>(() => ({
     "concrete-pour": makeItems(CHECKLISTS[0].items),
@@ -392,11 +391,11 @@ export default function Home() {
             <span className="cb-crumb-sep" aria-hidden="true">/</span>
             <span className="cb-crumb-current">Civil Checklist</span>
           </nav>
-          <div className="cb-bar-actions">
-            <span className="cb-step-pill"><b>Step 2 of 3</b> Check</span>
-            <div className="theme-controls-slot" />
-            <a className="cb-hub-link" href={hubHref}>All tools</a>
-          </div>
+                      <div className="cb-bar-actions">
+              <span className="cb-step-pill"><b>Step 2 of 3</b> Check</span>
+              <HeaderMenu />
+              <a className="cb-hub-link" href={hubHref}>Project Hub</a>
+            </div>
         </div>
       </header>
 

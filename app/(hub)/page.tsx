@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { mountThemeControls } from "../../shared/theme-controls.mjs";
+import HeaderMenu from "../_components/header-menu";
 import {
   COST_CATEGORIES,
   MATERIAL_REQUEST_STATUSES,
@@ -249,7 +249,6 @@ function minorUnitsInput(value: string, currency: string) {
 }
 
 export default function Home() {
-  useEffect(() => mountThemeControls(), []);
   const [store, setStore] = useState<Store>(createStore());
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [hydrated, setHydrated] = useState(false);
@@ -1407,9 +1406,13 @@ export default function Home() {
             <span className="cb-crumb">Site-supervisor workspace</span>
           </nav>
           <div className="cb-bar-actions">
-            <div className="theme-controls-slot" />
-            <button className="button secondary" type="button" disabled={!hydrated || evidenceBusy} onClick={exportBackup}>Download backup</button>
-            <button className="button secondary" type="button" disabled={!hydrated || evidenceBusy} onClick={() => fileInputRef.current?.click()}>Restore backup</button>
+            <HeaderMenu
+              backup={{
+                disabled: !hydrated || evidenceBusy,
+                onExport: exportBackup,
+                onRestore: () => fileInputRef.current?.click(),
+              }}
+            />
             <input
               ref={fileInputRef}
               type="file"
@@ -2491,7 +2494,7 @@ export default function Home() {
               {error && <div className="notice error" role="alert">{error}</div>}
               <section className="welcome-hero">
                 <div className="welcome-copy">
-                  <p className="eyebrow"><span className="eyebrow-line" aria-hidden="true" />Handoff-style site supervision</p>
+                  <p className="eyebrow"><span className="eyebrow-line" aria-hidden="true" />Site supervision workspace</p>
                   <h1>Site evidence in.<br /><span className="highlight">Paperwork you can sign out.</span></h1>
                   <p className="welcome-lead">Conya turns site photos, rough notes, and PDF instructions into daily reports, inspection checklists, RFIs, and variations. You review every line before it becomes a project record.</p>
                   <div className="welcome-actions">

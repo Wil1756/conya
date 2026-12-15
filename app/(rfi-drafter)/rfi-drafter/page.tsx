@@ -1,7 +1,7 @@
 "use client";
 
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
-import { mountThemeControls } from "../../../shared/theme-controls.mjs";
+import HeaderMenu from "../../_components/header-menu";
 import { appBasePath, serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
 
 type DraftKind = "rfi" | "variation";
@@ -163,7 +163,6 @@ function downloadMarkdown(draft: Draft) {
 }
 
 export default function Home() {
-  useEffect(() => mountThemeControls(), []);
   const [kind, setKind] = useState<DraftKind>("rfi");
   const [document, setDocument] = useState<SourceDocument | null>(null);
   const [selectedPages, setSelectedPages] = useState<number[]>([]);
@@ -418,8 +417,8 @@ export default function Home() {
           </nav>
           <div className="cb-bar-actions">
             <span className="cb-step-pill"><b>Step 3 of 3</b> Document</span>
-            <div className="theme-controls-slot" />
-            <a className="cb-hub-link" href={hubHref}>All tools</a>
+            <HeaderMenu />
+            <a className="cb-hub-link" href={hubHref}>Project Hub</a>
           </div>
         </div>
       </header>
