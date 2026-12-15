@@ -30,18 +30,29 @@ All three providers are free to use:
 
 Copy `.env.example` to `.env.local` and set one provider. Leave `AI_PROVIDER` empty to use the first provider that has a key, in this order: Gemini, OpenRouter, Ollama. The route does not switch provider after a failed call: you see the reason and can press again or use local mode. Keys are read only by the server route and must never be exposed in client code or committed. Restart the dev server after changing environment variables.
 
-The generated report is always a draft for human review. Review facts, severity, and photo references before using or sharing it. Exports are Markdown downloads; there is no server-side persistence, authentication, team workflow, or PDF export.
+The generated report starts as a draft for human review. Review facts, severity, and photo references before using or sharing it. Exports are a Markdown download and a browser print/save-to-PDF letterhead; there is no server-side persistence, authentication, or team workflow.
 
 ## Report schema
 
 The API answers with `{ report, meta }`. `meta` names the provider, the model and the time taken. The report shape is fixed by `schemaVersion` (`severity` is `low`, `medium`, `high`, or `unassessed`):
 
 ```ts
+type ReviewState = "draft" | "in-review" | "reviewed";
+
+type SignOff = {
+  reviewerName: string;
+  reviewerRole: string;
+  decision: "approved" | "approved-with-comments" | "returned";
+  comment: string;
+  reviewedOn: string;
+};
+
 type DailyReport = {
-  schemaVersion: 1;
+  schemaVersion: 2;
   date: string;
   location: string;
   weather: string;
+  preparedBy: string;
   activities: string[];
   defects: Array<{
     description: string;
@@ -50,5 +61,20 @@ type DailyReport = {
   }>;
   referencedPhotos: string[];
   recommendations: string[];
+  review: { state: ReviewState; signOff: SignOff | null };
 };
 ```
+
+## Review state and sign-off
+
+Every generated report starts in `draft`. The review state is visible on the report, in the Markdown export, in the printable letterhead, and in the record sent to the Project Hub.
+
+1. **Draft** — the report is not reviewed. Edit any field, then choose **Mark ready for review**.
+2. **In review** — the sign-off block opens. The reviewer adds their name, role, review date, decision, and an optional comment. A returned report needs a comment and goes back to `draft`.
+3. **Reviewed** — the sign-off is recorded and the report is marked reviewed. Editing a signed report reopens it as `in-review` and clears the sign-off.
+
+Reviewed means a person checked the report. It does not confirm that the work is complete. The report panel and the printable letterhead both show the current state.
+
+## Print-ready PDF letterhead
+
+When a report exists, **Print / Save PDF** opens the browser print dialog with a clean A4 letterhead: Conya mark, report reference (`DSR-YYYYMMDD`), project name, review state, report fields, activities, defects table, photo references, recommendations, and a reviewer sign-off block with a signature line. Printing always uses the light paper colours, even when the screen is in dark mode. Choose "Save as PDF" in the browser print dialog to keep a PDF file. This runs fully in the browser and needs no PDF service or paid key. Photo files are listed by filename only and are not embedded.
