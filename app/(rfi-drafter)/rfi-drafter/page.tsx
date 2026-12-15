@@ -3,6 +3,7 @@
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import { mountThemeControls } from "../../../shared/theme-controls.mjs";
 import { appBasePath, serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
+import SiteFooter from "../../_components/site-footer";
 
 type DraftKind = "rfi" | "variation";
 type SourcePage = { page: number; text: string };
@@ -571,7 +572,7 @@ export default function Home() {
           )}
         </section>
       </div>
-      <footer className="footer"><span>CONYA · LOCAL PROJECT WORKFLOW</span><span>DRAFT WORK RECORD · QUALIFIED HUMAN REVIEW REQUIRED</span></footer>
+      <SiteFooter />
     </main>
   );
 }
