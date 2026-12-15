@@ -27,6 +27,7 @@ export default function SiteFooter() {
           <span>Data stays in your browser</span>
           <span>Offline-ready after first load</span>
           <span>Draft records only</span>
+          <span>Qualified review required</span>
         </div>
         <div className="cb-footer-col">
           <strong>Project</strong>

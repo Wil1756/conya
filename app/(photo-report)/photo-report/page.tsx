@@ -4,10 +4,10 @@ import { ChangeEvent, DragEvent, FormEvent, useEffect, useMemo, useRef, useState
 import ConyaLogo from "../../_components/conya-logo";
 import HeaderMenu from "../../_components/header-menu";
 import ShareStrip from "../../_components/share-strip";
-import SiteFooter from "../../_components/site-footer";
 import DateField from "../../_components/date-field";
 import { buildPhotoReportShareText } from "../../../shared/record-sharing.mjs";
 import { appBasePath, serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
+import SiteFooter from "../../_components/site-footer";
 
 type Severity = "low" | "medium" | "high" | "unassessed";
 type Defect = { description: string; severity: Severity; photoRefs: string[] };
