@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import ConyaLogo from "../_components/conya-logo";
 import HeaderMenu from "../_components/header-menu";
+import SiteFooter from "../_components/site-footer";
 import {
   COST_CATEGORIES,
   MATERIAL_REQUEST_STATUSES,
@@ -2544,6 +2545,7 @@ export default function Home() {
           </p>
         </section>
       </div>
+      <SiteFooter />
     </main>
   );
 }

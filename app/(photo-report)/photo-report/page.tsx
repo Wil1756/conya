@@ -4,6 +4,7 @@ import { ChangeEvent, DragEvent, FormEvent, useEffect, useMemo, useRef, useState
 import ConyaLogo from "../../_components/conya-logo";
 import HeaderMenu from "../../_components/header-menu";
 import ShareStrip from "../../_components/share-strip";
+import SiteFooter from "../../_components/site-footer";
 import { buildPhotoReportShareText } from "../../../shared/record-sharing.mjs";
 import { appBasePath, serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
 
@@ -830,7 +831,7 @@ export default function Home() {
             )}
           </section>
         </div>
-        <footer className="site-footer"><span>CONYA <i>·</i> PHOTO REPORT</span><span>DRAFT WORK RECORD · QUALIFIED HUMAN REVIEW REQUIRED</span></footer>
+        <SiteFooter />
       </main>
       {report && <PrintSheet report={report} projectName={projectName} />}
     </>

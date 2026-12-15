@@ -5,6 +5,7 @@ import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import ConyaLogo from "../../_components/conya-logo";
 import HeaderMenu from "../../_components/header-menu";
 import ShareStrip from "../../_components/share-strip";
+import SiteFooter from "../../_components/site-footer";
 import { buildChecklistShareText } from "../../../shared/record-sharing.mjs";
 import { serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
 
@@ -571,10 +572,7 @@ export default function Home() {
         </aside>
       </div>
 
-      <footer className="footer">
-        <span>CONYA · LOCAL PROJECT WORKFLOW</span>
-        <span>DRAFT WORK RECORD · QUALIFIED HUMAN REVIEW REQUIRED</span>
-      </footer>
+      <SiteFooter />
     </main>
   );
 }

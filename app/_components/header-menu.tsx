@@ -14,6 +14,11 @@ type HeaderMenuProps = {
   };
 };
 
+type BeforeInstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+};
+
 const themeChoices: Array<{ value: ThemeChoice; label: string }> = [
   { value: "system", label: "Auto" },
   { value: "light", label: "Light" },
@@ -45,6 +50,8 @@ export default function HeaderMenu({ backup }: HeaderMenuProps) {
   const [ready, setReady] = useState(false);
   const [preference, setPreference] = useState<ThemeChoice>("system");
   const [storageNotice, setStorageNotice] = useState("");
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [installed, setInstalled] = useState(false);
 
   useEffect(() => {
     try {
@@ -78,6 +85,24 @@ export default function HeaderMenu({ backup }: HeaderMenuProps) {
   }, []);
 
   useEffect(() => {
+    function onBeforeInstall(event: Event) {
+      event.preventDefault();
+      setInstallPrompt(event as BeforeInstallPromptEvent);
+    }
+    function onInstalled() {
+      setInstalled(true);
+      setInstallPrompt(null);
+    }
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onInstalled);
+    if (window.matchMedia("(display-mode: standalone)").matches) setInstalled(true);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!open) return;
     function onPointerDown(event: PointerEvent) {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
@@ -104,6 +129,18 @@ export default function HeaderMenu({ backup }: HeaderMenuProps) {
       setStorageNotice("");
     } catch {
       setStorageNotice("Theme changed for this visit, but the choice could not be saved.");
+    }
+  }
+
+  async function installApp() {
+    if (!installPrompt) return;
+    const promptEvent = installPrompt;
+    setInstallPrompt(null);
+    try {
+      await promptEvent.prompt();
+      await promptEvent.userChoice;
+    } catch {
+      // The browser declined the prompt or already handled it.
     }
   }
 
@@ -157,6 +194,16 @@ export default function HeaderMenu({ backup }: HeaderMenuProps) {
               <li><span className="cb-swatch cb-swatch-paper" aria-hidden="true" /><strong>White and grey</strong><em>Paper, panels and lines</em></li>
             </ul>
           </section>
+
+          {installPrompt && !installed && (
+            <section className="cb-menu-section">
+              <span className="cb-menu-label">App</span>
+              <div className="cb-menu-actions single">
+                <button type="button" className="cb-menu-action" onClick={installApp}>Install Conya</button>
+              </div>
+              <p className="cb-menu-hint">Opens faster from your home screen and keeps pages you visited ready offline.</p>
+            </section>
+          )}
 
           {backup && (
             <section className="cb-menu-section">

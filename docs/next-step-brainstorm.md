@@ -8,7 +8,7 @@ Ranked by field impact and fit for a free, local-first tool.
 
 | # | Challenge | What it looks like on site | What Conya has now | Gap |
 | --- | --- | --- | --- | --- |
-| 1 | Low data budgets and weak coverage | Supervisors avoid uploads and heavy pages; 1 GB cost about 11.5% of monthly GNI per capita in Q1 2025 (UCC) | Local mode sends nothing; pages are small; no account needed | Installable offline app and measured data use per report |
+| 1 | Low data budgets and weak coverage | Supervisors avoid uploads and heavy pages; 1 GB cost about 11.5% of monthly GNI per capita in Q1 2025 (UCC) | Local mode sends nothing; pages are small; no account needed; installable offline app shell (see [offline and speed](offline-and-speed.md)) | Photo compression and a per-report data meter |
 | 2 | Sharing with the team | A supervisor must send a record to a clerk, resident engineer, or contractor. In Uganda that often means WhatsApp (10M subscribers by Sep 2025, UCC) | PDF print, Markdown export, Project Hub record | A ready-to-send chat message with the key facts and review state |
 | 3 | Paper-first records and sign-off | Records are checked, printed, signed, and filed for meetings or payments | Review state, reviewer sign-off, A4 letterhead | Numbered record files, checklist sign-off, audit history |
 | 4 | Team handoff and roles | One supervisor drafts; another person reviews and signs. The two may use different phones | Review flow works in one browser session | Shared workspace or simple handoff link without paid accounts |
@@ -73,8 +73,20 @@ Project Hub is unchanged. Saving to the Hub still uses the existing `postMessage
 
 ## 6. Next steps after this
 
-1. Installable offline use (PWA) and a measured low-data report flow.
+1. ~~Installable offline use (PWA) and a measured low-data report flow.~~ Shipped in `feat/offline-pwa-polish`; see [offline and speed](offline-and-speed.md). Photo compression and an exact per-report data meter remain.
 2. Checklist reviewer sign-off so shared checklist text can show a reviewer.
 3. Voice notes to text using free browser speech or free AI tiers.
 4. Team handoff without paid accounts.
 5. Local-language test for labels and sample notes.
+
+## 7. Follow-up stage: offline and speed polish
+
+Added a manifest, app icons, a production-only service worker with an offline fallback page, an offline status banner, an install action in Settings, one shared footer on all routes, and shared theme colours.
+
+Design rules:
+- Cache only public app files. Never cache API routes, local storage, IndexedDB evidence, or form values.
+- Serve saved pages first and refresh them in the background, so repeat loads are instant and updates arrive on the next visit.
+- Register the worker only in production builds, so development stays uncached.
+- Keep the worker versioned in `public/sw.js`; bump `VERSION` when worker logic or the offline page changes.
+
+Measured repeat page load on the production build: TTFB 6 ms, FCP 76 ms, 0 KB network transfer. Offline reload: HTTP 200 from the service worker. Full numbers, checks, and limits are in [offline and speed](offline-and-speed.md).
