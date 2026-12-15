@@ -1,39 +1,65 @@
 # Conya
 
-Conya is a set of small, human-reviewed tools for civil and construction site teams. The demos connect three common handoffs: record what happened, check work against a list, and raise a question or draft a response from project documents. They are separate prototypes, not a production system.
+Conya is one small, human-reviewed web app for civil and construction site teams. It follows one site-supervisor workflow: record what happened, check the work, draft the document, and keep the reviewed record in one project workspace. It is a prototype, not a production system.
 
 ## Vision and inspiration
 
 Conya takes its idea from [Handoff](https://www.handoff.ai/): one AI assistant that turns site evidence into the paperwork a supervisor has to produce. Handoff does this for home builders, with estimates, change orders, daily logs and invoices. Conya does the same narrow job for civil site work, free and open, with no CRM or billing.
 
-- **Photo Report** is the daily log: photos plus rough notes become a clean record and defect list.
-- **RFI and Variation Drafter** is the document step: a PDF becomes a formal question or response.
-- **Civil Checklist** is the walkthrough: evidence is checked against a defined list.
+The workflow follows the order of a site day:
+
+1. **Photo Report** is the daily log: photos plus rough notes become a clean record and defect list.
+2. **Civil Checklist** is the walkthrough: evidence is checked against a defined list.
+3. **RFI and Variation Drafter** is the document step: a PDF becomes a formal question or response.
+4. **Project Hub** is the project workspace: it opens each tool, receives the reviewed record, and keeps the timeline, evidence, estimates, costs, and materials requests.
 
 The rule that comes from Handoff: the output must look like a document a person can sign. A raw chat answer is not enough.
 
 Start with [Phase 0: setup and free stack](docs/phase-0-setup.md).
 
+## Project structure
+
+One Next.js app serves all four routes. There are no separate services and no service bindings.
+
+```text
+/app
+  /(hub)                  Project Hub at /
+  /(photo-report)         Photo Report at /photo-report
+  /(rfi-drafter)          RFI and Variation Drafter at /rfi-drafter
+  /(checklist)            Civil Checklist at /checklist
+/docs                     guides, case studies, and deployment notes
+/shared                   framework-neutral helpers and their tests
+/scripts                  weekly-summary.mjs (local Markdown merge)
+```
+
+The four route groups each have their own root layout and stylesheet, so the tools share one codebase without mixing styles. All tools share one origin. The Hub opens a tool with `window.open` and receives the reviewed record by `postMessage`.
+
 ## A practical site-supervisor routine
 
-| When | Demo | Use it for | Keep / hand off |
+| When | Tool | Use it for | Keep / hand off |
 | --- | --- | --- | --- |
-| During the shift or at end of day | [Photo Report](demo/photo-report) | Add rough notes and photo filenames; review the structured daily report and defect list. | Save the reviewed record to the Hub, then attach any selected source photos there if useful. |
-| Before or after a defined inspection | [Civil Checklist](demo/checklist) | Choose a concrete, excavation, health and safety, or QA checklist; record item notes and local photo evidence; set statuses yourself. | Export the checklist summary; follow up on items still needing review/action. |
-| When a site issue needs a formal question or response | [RFI and Variation Drafter](demo/rfi-drafter) | Load a selectable-text PDF or text instruction, check source excerpts/pages, and prepare an editable RFI or variation-response draft. | Export the draft and have an authorised person verify facts, references, contract terms, and approval before issue. |
+| All day | [Project Hub](docs/project-hub.md) | Keep project records, follow-ups, selected evidence, estimates, costs, and materials requests in one browser-local workspace. | Export a backup to an approved local location; the Hub does not sync or upload. |
+| During the shift or at end of day | [Photo Report](docs/photo-report.md) | Add rough notes and photo filenames; review the structured daily report and defect list. | Save the reviewed record to the Hub, then attach any selected source photos there if useful. |
+| Before or after a defined inspection | [Civil Checklist](docs/checklist.md) | Choose a concrete, excavation, health and safety, or QA checklist; record item notes and local photo evidence; set statuses yourself. | Export the checklist summary; follow up on items still needing review/action. |
+| When a site issue needs a formal question or response | [RFI and Variation Drafter](docs/rfi-drafter.md) | Load a selectable-text PDF or text instruction, check source excerpts/pages, and prepare an editable RFI or variation-response draft. | Export the draft and have an authorised person verify facts, references, contract terms, and approval before issue. |
 | At the end of the week | [Weekly report routine](docs/weekly-report.md) | Put manually exported Markdown reports/checklists in a local folder and combine them into a dated weekly summary. | Review the generated summary and open actions; it does not collect browser state or decide whether actions are closed. |
 
-### Start a demo
+### Start the app
 
-Each demo is an independent Next.js app. Open a terminal in its directory:
+From the repository root:
 
 ```sh
-cd demo/photo-report
 npm install
 npm run dev
 ```
 
-Use the corresponding directory (`demo/checklist` or `demo/rfi-drafter`) to run another demo. Each app opens at [http://localhost:3000](http://localhost:3000); stop one before starting another on that port.
+Open [http://localhost:3000](http://localhost:3000) for the Hub, or:
+
+- [http://localhost:3000/photo-report](http://localhost:3000/photo-report)
+- [http://localhost:3000/checklist](http://localhost:3000/checklist)
+- [http://localhost:3000/rfi-drafter](http://localhost:3000/rfi-drafter)
+
+There is one port and one process. No account, API key, database, or external service is required for local mode.
 
 ## Privacy and free-stack summary
 
@@ -41,15 +67,16 @@ Use the corresponding directory (`demo/checklist` or `demo/rfi-drafter`) to run 
 | --- | --- | --- |
 | Photo Report, local mode | Browser-only rules; no image interpretation, upload, or persistence. | No key or external AI service needed. Keep site facts and images local. |
 | Photo Report, optional AI mode | Sends selected notes/images from a server route to the provider you set, after explicit opt-in. | $0 on a free tier, but not private: free-tier content may be used to improve the provider's products. Use fake data only, or use local Ollama for real records. |
-| RFI / Variation Drafter | PDF/text extraction and deterministic templates run in the browser; no upload or persistence. | No API key, model, or external service. Verify every excerpt and draft before use. |
+| RFI / Variation Drafter, local mode | PDF/text extraction and deterministic templates run in the browser; no upload or persistence. | No API key, model, or external service. Verify every excerpt and draft before use. |
+| RFI / Variation Drafter, optional AI mode | Sends only the selected pages (max 5, 24,000 characters) and your notes from a server route to the provider you set, after explicit consent. | $0 on a free tier, but not private: free-tier content may be used to improve the provider's products. Use fake documents in the hosted demo, or local Ollama for real records. |
 | Civil Checklist | Notes, statuses, and local image previews stay in browser memory until the page closes or refreshes. | No API key or external service. Exported Markdown contains photo filenames, not image data. |
 | Weekly summary script | Reads exported `.md` files from a local folder; writes a new Markdown report. No network, AI, telemetry, database, or file upload. | Zero third-party service/dependency; existing outputs are not overwritten. Source exports and generated reports may contain confidential information, so keep them on an approved device and out of Git. |
 
-**Strict $0 operating mode:** use the three demos' local/browser workflows and the local weekly script. Do not configure an AI provider, send API requests, add paid services, or enter a payment method for this routine. Free hosting plans and model access are subject to changing eligibility, quotas, account terms, and overage rules; no provider is guaranteed to remain free. See the [free-stack and deployment notes](docs/free-stack.md).
+**Strict $0 operating mode:** use the tools' local/browser workflows and the local weekly script. Do not configure an AI provider, send API requests, add paid services, or enter a payment method for this routine. Free hosting plans and model access are subject to changing eligibility, quotas, account terms, and overage rules; no provider is guaranteed to remain free. See the [free-stack and deployment notes](docs/free-stack.md).
 
 ## Free AI mode
 
-The demos run with local rules and need no key. An optional AI mode adds one model call per report. Three free choices, checked 14 December 2026:
+The app runs with local rules and needs no key. An optional AI mode adds one model call per report or draft. Three free choices, checked 14 December 2026:
 
 | Option | Free limit | Images |
 | --- | --- | --- |
@@ -59,11 +86,11 @@ The demos run with local rules and need no key. An optional AI mode adds one mod
 
 Free tiers may use your prompts to improve the provider's products. Use fake data in demos. Use Ollama for real records. See [the free stack rules](docs/phase-0-setup.md#4-free-ai-endpoints).
 
-## Deploying a demo
+## Deploying the app
 
 No hosted deployment is configured. **Freebuff is the preferred coding environment, not a verified Conya hosting provider.** Its official public page describes a CLI and cloud development sessions, not a production site-hosting workflow. If you use it, run the coding agent on a copy of this repository, review its changes, and use one of the hosting paths in the [deployment guide](docs/free-stack.md). Do not give an agent real site records, private documents, or secrets.
 
-The simplest documented hosted path is to deploy each app as its own Vercel project with the relevant `demo/...` directory as its root. The current Hobby plan is advertised as $0 but has usage limits and terms; verify that your intended use qualifies and remains within the limits. GitHub Pages serves static files only; these Next.js apps are not currently configured as static exports, and the Photo Report also contains a server API route. Do not claim a GitHub Pages deployment works without first making and validating a browser-only static build.
+The simplest documented hosted path is **one Vercel project from the repository root**. Vercel detects Next.js; do not split the app into services and do not add a Root Directory override. The current Hobby plan is advertised as $0 but has usage limits and terms; verify that your intended use qualifies and remains within the limits. GitHub Pages serves static files only; this app is not configured as a static export, and the Photo Report and RFI drafter contain server API routes. Do not claim a GitHub Pages deployment works without first making and validating a browser-only static build.
 
 See the deployment steps, caveats, and official links in [docs/free-stack.md](docs/free-stack.md).
 
@@ -75,7 +102,7 @@ See the deployment steps, caveats, and official links in [docs/free-stack.md](do
 
 ## Phase 7 Project evidence library
 
-The [Project Hub](demo/project-hub) is a browser-local civil project workspace with project metadata, saved records, a chronological timeline, milestones, follow-up actions, and a project evidence library. Keep selected site photos and source PDFs or UTF-8 text files in the browser, link them to a saved report/RFI/variation/checklist or follow-up, and retrieve them later. The existing demos remain separate workflows; files are added to the Hub only when a user explicitly selects them.
+The [Project Hub](docs/project-hub.md) is a browser-local civil project workspace with project metadata, saved records, a chronological timeline, milestones, follow-up actions, and a project evidence library. Keep selected site photos and source PDFs or UTF-8 text files in the browser, link them to a saved report/RFI/variation/checklist or follow-up, and retrieve them later. Files are added to the Hub only when a user explicitly selects them.
 
 ### Phase 8 estimate drafts
 
@@ -98,13 +125,12 @@ Materials requests, their status history, and selected links stay in the existin
 Start it with:
 
 ```sh
-cd demo/project-hub
 npm install
-npm run dev -- --port 3003
+npm run dev
 ```
 
-Open [http://localhost:3003](http://localhost:3003). Project and evidence metadata remain in browser local storage; file bytes use IndexedDB. Existing Phase 5 (`v1`), Phase 6 (`v2`), Phase 7 (`v3`), Phase 8 (`v4`), and Phase 9 (`v5`) data migrate in place to the current schema `v6` while preserving projects, records, estimates, costs, materials requests, timeline items, and evidence metadata. A backup includes selected evidence files as base64 data in JSON and restores them offline; backups are limited to 75 MB, and the evidence library is limited to 50 MB total, 10 MB per file, and 200 files. Only JPEG, PNG, WebP, PDF, and UTF-8 text files are accepted. Browser storage may be cleared, quota-limited, or unavailable, so keep an exported backup in an approved local location. The Hub does not upload, sync, authenticate, or interpret photos/files. It does not include OCR.
+Open [http://localhost:3000](http://localhost:3000). Project and evidence metadata remain in browser local storage; file bytes use IndexedDB. Existing Phase 5 (`v1`), Phase 6 (`v2`), Phase 7 (`v3`), Phase 8 (`v4`), and Phase 9 (`v5`) data migrate in place to the current schema `v6` while preserving projects, records, estimates, costs, materials requests, timeline items, and evidence metadata. A backup includes selected evidence files as base64 data in JSON and restores them offline; backups are limited to 75 MB, and the evidence library is limited to 50 MB total, 10 MB per file, and 200 files. Only JPEG, PNG, WebP, PDF, and UTF-8 text files are accepted. Browser storage may be cleared, quota-limited, or unavailable, so keep an exported backup in an approved local location. The Hub does not upload, sync, authenticate, or interpret photos/files. It does not include OCR.
 
-All four apps share a warm-neutral, Uganda-inspired color system and a light/dark toggle. The initial theme follows the device preference; choosing light or dark saves that choice in the browser. The in-app **Color guide** explains the accent and status meanings. These tools prepare drafts and work records for qualified human review; Conya does not provide or arrange construction services.
+All four tools use one **Uganda Cranes** colour system, taken from the black, yellow, red, and white of the Uganda Airlines livery. Black is the ink and the complete/verified mark, yellow is the main action and focus, and red marks critical, error, or remove. A light/dark toggle follows the device preference until the user chooses a theme; that choice is saved in the browser. The in-app **Color guide** explains the accent and status meanings. These tools prepare drafts and work records for qualified human review; Conya does not provide or arrange construction services.
 
 The existing GitHub Copilot issue automation is paused. It only triggers on issues a maintainer manually labels; this Phase 4 workflow does not enable or run it.

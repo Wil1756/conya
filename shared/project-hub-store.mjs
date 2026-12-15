@@ -1054,8 +1054,8 @@ const CHILD_ORIGINS = new Set([
 
 const RECORD_TYPES = new Set(["daily-log", "rfi", "variation", "checklist"]);
 
-export function saveMessageToStore(store, origin, message) {
-  if (!CHILD_ORIGINS.has(origin)) {
+export function saveMessageToStore(store, origin, message, allowedOrigins = CHILD_ORIGINS) {
+  if (!allowedOrigins.has(origin)) {
     return { ok: false, error: "Rejected: workflow origin is not allowed." };
   }
   if (!message || typeof message !== "object") {

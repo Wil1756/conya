@@ -4,7 +4,7 @@ Status: built. The code is in the app. All three providers are free. Only step 6
 
 ## 1. What already exists
 
-`demo/photo-report` already has:
+`app/(photo-report)/photo-report` already has:
 
 - A working local mode. It runs rules in the browser and makes no network call.
 - An editable report panel and a Markdown export.
