@@ -58,6 +58,8 @@ Use the **Uganda Cranes** palette, taken from the black, yellow, red, and white 
 - Commit messages describe the change and the reason. Use the repository's GitHub identity (`Wil1756` / `Wil <100162128+Wil1756@users.noreply.github.com>`). Do not add AI-tool names, signatures, or co-author trailers.
 - Keep changes together by topic. Do not commit generated build output, `node_modules`, `.next`, or scratch images.
 - Never force-push or rewrite a shared branch unless the user asks.
+- **Daily routine:** run the daily commit and push routine in `docs/daily-commit-and-push.md` every day. Commit with a detailed message (Why, What, Checked, Risk) and push the branch to GitHub. The same routine is saved as the personal skill `daily-commit-and-push`.
+- **GitHub checks:** `.github/workflows/ci.yml` runs typecheck, tests, and build on every pull request to `main`. Keep `main` protected in GitHub settings so this check must pass before a merge.
 
 ## Product direction
 
