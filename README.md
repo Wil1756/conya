@@ -17,7 +17,7 @@ The workflow follows the order of a site day:
 
 The rule that comes from Handoff: the output must look like a document a person can sign. A raw chat answer is not enough.
 
-Start with [Phase 0: setup and free stack](docs/phase-0-setup.md). Read [Product direction](docs/product-direction.md) for the Handoff-style product rules and the next phase ideas.
+Start with [Phase 0: setup and free stack](docs/phase-0-setup.md). Read [Product direction](docs/product-direction.md) for the Handoff-style product rules and the next phase ideas. See the [Phase 0 audit](docs/audit-phase-0.md), the [Uganda and East Africa competitive scan](docs/competitive-scan.md), the [payments plan](docs/payments-plan.md), and the [GitHub achievements plan](docs/github-achievements.md).
 
 ## Project structure
 
