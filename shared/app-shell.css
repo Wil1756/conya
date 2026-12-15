@@ -182,6 +182,101 @@
   .cb-brand { font-size: 20px; }
 }
 
+.cb-footer {
+  margin-top: 56px;
+  border-top: 1px solid var(--conya-line);
+  background: var(--conya-panel);
+  color: var(--conya-ink);
+}
+
+.cb-footer-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  width: min(1280px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 40px 0 30px;
+}
+
+.cb-footer-brand .cb-brand { font-size: 20px; }
+
+.cb-footer-promise {
+  margin: 14px 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+.cb-footer-note {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--conya-muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.cb-footer-col {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.cb-footer-col strong {
+  margin-bottom: 4px;
+  color: var(--conya-ink);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.cb-footer-col a,
+.cb-footer-col span {
+  color: var(--conya-muted);
+  line-height: 1.45;
+  text-decoration: none;
+}
+
+.cb-footer-col a:hover {
+  color: var(--conya-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cb-footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 18px;
+  width: min(1280px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 14px 0 22px;
+  border-top: 1px solid var(--conya-line);
+  color: var(--conya-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 900px) {
+  .cb-footer-inner { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 600px) {
+  .cb-footer-inner {
+    grid-template-columns: 1fr;
+    width: calc(100% - 28px);
+    padding-top: 30px;
+  }
+  .cb-footer-bottom {
+    flex-direction: column;
+    gap: 6px;
+    width: calc(100% - 28px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;

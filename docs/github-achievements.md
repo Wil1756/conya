@@ -34,7 +34,7 @@ GitHub awards profile badges for real activity. Some badges fit this repository;
 
 Two real PR branches are ready for review:
 
-- Footer and sector UI: <https://github.com/Wil1756/conya/compare/main...feat/site-footer-and-sector-ui-v2?expand=1>
+- Footer and sector UI: <https://github.com/Wil1756/conya/compare/main...feat/site-footer-and-sector-ui?expand=1>
 - Phase 0 audit and market notes: <https://github.com/Wil1756/conya/compare/main...docs/phase-0-audit?expand=1>
 
 Open each link, create the pull request, and merge it. Merge one without a review to unlock YOLO. The two merges unlock Pull Shark.

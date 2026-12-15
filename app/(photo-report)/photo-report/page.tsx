@@ -3,6 +3,7 @@
 import { ChangeEvent, DragEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { mountThemeControls } from "../../../shared/theme-controls.mjs";
 import { appBasePath, serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
+import SiteFooter from "../../_components/site-footer";
 
 type Severity = "low" | "medium" | "high" | "unassessed";
 type Defect = { description: string; severity: Severity; photoRefs: string[] };
@@ -506,7 +507,7 @@ export default function Home() {
           )}
         </section>
       </div>
-      <footer className="site-footer"><span>CONYA <i>·</i> PHOTO REPORT</span><span>DRAFT WORK RECORD · QUALIFIED HUMAN REVIEW REQUIRED</span></footer>
+      <SiteFooter />
     </main>
   );
 }
