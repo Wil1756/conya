@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import ConyaLogo from "../../_components/conya-logo";
 import HeaderMenu from "../../_components/header-menu";
 import { serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
 
@@ -383,8 +384,7 @@ export default function Home() {
       <header className="cb-bar">
         <div className="cb-bar-inner">
           <a className="cb-brand" href={hubHref} aria-label="Open Conya Project Hub">
-            <span className="cb-brand-mark" aria-hidden="true">C</span>
-            <span>conya<span className="cb-brand-dot">.</span></span>
+            <ConyaLogo />
           </a>
           <nav className="cb-nav" aria-label="Location">
             <a className="cb-crumb" href={hubHref}>Project Hub</a>

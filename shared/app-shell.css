@@ -57,28 +57,64 @@
   align-items: center;
   gap: 9px;
   color: var(--conya-ink);
-  font-family: var(--conya-display);
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -.04em;
   text-decoration: none;
   line-height: 1;
   flex: 0 0 auto;
 }
 
 .cb-brand-mark {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--conya-accent-border);
-  border-radius: 9px;
-  background: var(--conya-accent);
-  color: var(--conya-on-accent);
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 19px;
-  font-weight: 700;
-  box-shadow: inset 0 -3px 0 rgba(17, 17, 17, .1);
+  display: block;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  line-height: 0;
+}
+
+.cb-brand-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cb-logo-tile {
+  fill: var(--conya-accent);
+  stroke: var(--conya-accent-border);
+  stroke-width: 1.5;
+}
+
+.cb-logo-c {
+  fill: none;
+  stroke: var(--conya-on-accent);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cb-logo-dot { fill: var(--conya-danger-fill); }
+
+.cb-brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.cb-brand-word {
+  font-family: var(--conya-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -.04em;
+  line-height: 1;
+}
+
+.cb-brand-tagline {
+  color: var(--conya-muted);
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .cb-brand-dot { color: var(--conya-red); }
@@ -349,7 +385,8 @@
   .cb-nav { display: none; }
   .cb-bar-actions { order: 2; width: auto; margin-left: auto; }
   .cb-step-pill { display: none; }
-  .cb-brand { font-size: 19px; }
+  .cb-brand-word { font-size: 19px; }
+  .cb-brand-tagline { font-size: 6.6px; letter-spacing: .08em; }
   .cb-menu-button { padding: 0 10px; }
   .cb-menu-button span { display: none; }
   .cb-hub-link { padding: 0 12px; }

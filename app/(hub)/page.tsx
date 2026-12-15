@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import ConyaLogo from "../_components/conya-logo";
 import HeaderMenu from "../_components/header-menu";
 import {
   COST_CATEGORIES,
@@ -1397,8 +1398,7 @@ export default function Home() {
       <header className="cb-bar">
         <div className="cb-bar-inner">
           <Link className="cb-brand" href="/" aria-label="Conya Project Hub">
-            <span className="cb-brand-mark" aria-hidden="true">C</span>
-            <span>conya<span className="cb-brand-dot">.</span></span>
+            <ConyaLogo />
           </Link>
           <nav className="cb-nav" aria-label="Location">
             <span className="cb-crumb-current">Project Hub</span>

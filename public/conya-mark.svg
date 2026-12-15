@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="Conya">
+  <rect x="1.5" y="1.5" width="45" height="45" rx="12.5" fill="#fcdc04" stroke="#b38f00" stroke-width="1.5"/>
+  <path d="M32.8 15.2A12.5 12.5 0 1 0 33 32.6" fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="36.4" cy="22.4" r="3" fill="#c8102e"/>
+</svg>

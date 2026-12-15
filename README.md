@@ -17,7 +17,7 @@ The workflow follows the order of a site day:
 
 The rule that comes from Handoff: the output must look like a document a person can sign. A raw chat answer is not enough.
 
-Start with [Phase 0: setup and free stack](docs/phase-0-setup.md). Read [Product direction](docs/product-direction.md) for the Handoff-style product rules and the next phase ideas.
+Start with [Phase 0: setup and free stack](docs/phase-0-setup.md). Read [Product direction](docs/product-direction.md) for the Handoff-style product rules and the next phase ideas. Read the [marketing, problem-fit, and valuation brief](docs/marketing-strategy.md) for the Uganda market evidence, value range, growth plan, and logo rules.
 
 ## Project structure
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeEvent, DragEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import ConyaLogo from "../../_components/conya-logo";
 import HeaderMenu from "../../_components/header-menu";
 import { appBasePath, serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
 
@@ -191,8 +192,7 @@ function PrintSheet({ report, projectName }: { report: DailyReport; projectName:
       <div className="print-band" />
       <header className="print-letterhead">
         <div className="print-brand">
-          <span className="print-mark">C</span>
-          <div><strong>conya<span>.</span></strong><span>Site supervision records</span></div>
+          <ConyaLogo />
         </div>
         <div className="print-doc-meta"><span>Daily site report</span><strong>{reportRef(report)}</strong></div>
       </header>
@@ -575,8 +575,7 @@ export default function Home() {
         <header className="cb-bar">
           <div className="cb-bar-inner">
             <a className="cb-brand" href={hubHref} aria-label="Open Conya Project Hub">
-              <span className="cb-brand-mark" aria-hidden="true">C</span>
-              <span>conya<span className="cb-brand-dot">.</span></span>
+              <ConyaLogo />
             </a>
             <nav className="cb-nav" aria-label="Location">
               <a className="cb-crumb" href={hubHref}>Project Hub</a>

@@ -306,10 +306,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .print-band { height: 6px; background: linear-gradient(90deg, var(--conya-ink) 0 62%, var(--conya-accent) 62% 86%, var(--conya-red) 86% 100%); }
   .print-letterhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 12px 0 10px; border-bottom: 1px solid var(--conya-line); }
   .print-brand { display: flex; align-items: center; gap: 9px; }
-  .print-mark { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--conya-accent-border); border-radius: 8px; background: var(--conya-accent); color: var(--conya-on-accent); font-family: Georgia, "Times New Roman", serif; font-size: 17px; font-weight: 700; }
-  .print-brand strong { display: block; font-size: 17px; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
-  .print-brand strong span { color: var(--conya-red); }
-  .print-brand div > span { display: block; margin-top: 3px; color: var(--conya-muted); font-size: 7.5pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .print-brand .cb-brand-mark { width: 30px; height: 30px; }
+  .print-brand .cb-brand-text { gap: 3px; }
+  .print-brand .cb-brand-word { font-size: 17px; }
+  .print-brand .cb-brand-tagline { font-size: 7pt; letter-spacing: .1em; }
   .print-doc-meta { text-align: right; }
   .print-doc-meta span { display: block; color: var(--conya-muted); font-size: 7.5pt; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
   .print-doc-meta strong { display: block; margin-top: 2px; font-size: 11pt; letter-spacing: .04em; }
@@ -334,7 +334,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .print-table { width: 100%; border-collapse: collapse; font-size: 9pt; }
   .print-table th { padding: 4px 6px; border-bottom: 1px solid var(--conya-ink); background: var(--conya-soft); font-size: 7pt; font-weight: 800; letter-spacing: .06em; text-align: left; text-transform: uppercase; }
   .print-table td { padding: 5px 6px; border-bottom: 1px solid var(--conya-line); vertical-align: top; overflow-wrap: anywhere; }
-  .print-table th:first-child, .print-table td:first-child { width: 24px; }
+  .print-table th:first-child, .print-table td:first-child { width: 28px; white-space: nowrap; }
   .print-table th:nth-child(2), .print-table td:nth-child(2) { width: 88px; }
   .print-table th:last-child, .print-table td:last-child { width: 22%; }
   .print-severity { font-weight: 800; white-space: nowrap; }
