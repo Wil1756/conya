@@ -1,6 +1,8 @@
 # Conya
 
-Conya is one small, human-reviewed web app for civil and construction site teams. It follows one site-supervisor workflow: record what happened, check the work, draft the document, and keep the reviewed record in one project workspace. It is a prototype, not a production system.
+**Live app:** [https://conya.vercel.app/](https://conya.vercel.app/)
+
+Conya is one small, human-reviewed web app for civil and construction site teams. It follows one site-supervisor workflow: record what happened, check the work, draft the document, and keep the reviewed record in one project workspace. It is a free prototype, not a production system.
 
 ## Vision and inspiration
 
@@ -15,7 +17,7 @@ The workflow follows the order of a site day:
 
 The rule that comes from Handoff: the output must look like a document a person can sign. A raw chat answer is not enough.
 
-Start with [Phase 0: setup and free stack](docs/phase-0-setup.md).
+Start with [Phase 0: setup and free stack](docs/phase-0-setup.md). Read [Product direction](docs/product-direction.md) for the Handoff-style product rules and the next phase ideas.
 
 ## Project structure
 
@@ -88,11 +90,11 @@ Free tiers may use your prompts to improve the provider's products. Use fake dat
 
 ## Deploying the app
 
-No hosted deployment is configured. **Freebuff is the preferred coding environment, not a verified Conya hosting provider.** Its official public page describes a CLI and cloud development sessions, not a production site-hosting workflow. If you use it, run the coding agent on a copy of this repository, review its changes, and use one of the hosting paths in the [deployment guide](docs/free-stack.md). Do not give an agent real site records, private documents, or secrets.
+The app is deployed as **one Vercel project from the repository root** at [https://conya.vercel.app/](https://conya.vercel.app/). Vercel detects Next.js, so there are no split services, `vercel.json` entries, or Root Directory overrides. The current Hobby plan is advertised as $0 but has usage limits and terms; verify that your intended use qualifies and remains within the limits.
 
-The simplest documented hosted path is **one Vercel project from the repository root**. Vercel detects Next.js; do not split the app into services and do not add a Root Directory override. The current Hobby plan is advertised as $0 but has usage limits and terms; verify that your intended use qualifies and remains within the limits. GitHub Pages serves static files only; this app is not configured as a static export, and the Photo Report and RFI drafter contain server API routes. Do not claim a GitHub Pages deployment works without first making and validating a browser-only static build.
+GitHub Pages serves static files only; this app is not configured as a static export, and the Photo Report and RFI drafter contain server API routes. The Vercel deployment is the supported hosted path. See the deployment steps, caveats, and official links in [docs/free-stack.md](docs/free-stack.md).
 
-See the deployment steps, caveats, and official links in [docs/free-stack.md](docs/free-stack.md).
+**Freebuff is the preferred coding environment, not a verified Conya hosting provider.** Its official public page describes a CLI and cloud development sessions, not a production site-hosting workflow. If you use it, run the coding agent on a copy of this repository, review its changes, and deploy with the documented Vercel path. Do not give an agent real site records, private documents, or secrets.
 
 ## Project phases and case studies
 

@@ -381,12 +381,22 @@ export default function Home() {
 
   return (
     <main className="shell">
-      <header className="topbar">
-        <a className="brand" href={hubHref} aria-label="Open Conya Project Hub">conya<b>.</b></a>
-        <span className="tool-label">Site inspection checklist</span>
-        <div className="topbar-actions">
-          <div className="theme-controls-slot" />
-          <a className="hub-link" href={hubHref}>Project Hub</a>
+      <header className="cb-bar">
+        <div className="cb-bar-inner">
+          <a className="cb-brand" href={hubHref} aria-label="Open Conya Project Hub">
+            <span className="cb-brand-mark" aria-hidden="true">C</span>
+            <span>conya<span className="cb-brand-dot">.</span></span>
+          </a>
+          <nav className="cb-nav" aria-label="Location">
+            <a className="cb-crumb" href={hubHref}>Project Hub</a>
+            <span className="cb-crumb-sep" aria-hidden="true">/</span>
+            <span className="cb-crumb-current">Civil Checklist</span>
+          </nav>
+          <div className="cb-bar-actions">
+            <span className="cb-step-pill"><b>Step 2 of 3</b> Check</span>
+            <div className="theme-controls-slot" />
+            <a className="cb-hub-link" href={hubHref}>All tools</a>
+          </div>
         </div>
       </header>
 

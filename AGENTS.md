@@ -4,7 +4,9 @@ This file is the working prompt for anyone who changes Conya. Read it before you
 
 ## Product
 
-Conya is a free, human-reviewed site-supervisor tool set for civil and construction teams. It takes its inspiration from [Handoff](https://www.handoff.ai/): one assistant that turns site evidence into the paperwork a supervisor has to produce.
+Conya is a free, human-reviewed site-supervisor tool set for civil and construction teams, live at [https://conya.vercel.app/](https://conya.vercel.app/). It takes its inspiration from [Handoff](https://www.handoff.ai/): one assistant that turns site evidence into the paperwork a supervisor has to produce.
+
+Keep the product promise visible on every screen: **site evidence in, paperwork you can sign out**. A new visitor must see what Conya does, the workflow order, and a clear way to start (sample project or create project).
 
 The workflow is one route at a time, in the order of a site day:
 
@@ -56,6 +58,14 @@ Use the **Uganda Cranes** palette, taken from the black, yellow, red, and white 
 - Commit messages describe the change and the reason. Use the repository's GitHub identity (`Wil1756` / `Wil <100162128+Wil1756@users.noreply.github.com>`). Do not add AI-tool names, signatures, or co-author trailers.
 - Keep changes together by topic. Do not commit generated build output, `node_modules`, `.next`, or scratch images.
 - Never force-push or rewrite a shared branch unless the user asks.
+
+## Product direction
+
+- Read `docs/product-direction.md` before adding features. It records the Handoff-style rules and the next phase ideas.
+- Prefer a clean editable document preview with a visible review state over a chat reply or raw form output.
+- Provide sample data, example notes, and example instructions so a new user can try a tool in one click.
+- The Hub keeps one landing screen, three workflow cards, and tabbed sections (Overview, Timeline, Evidence, Estimates, Costs, Materials). Do not turn it back into one long form.
+- All four routes share `shared/app-shell.css` for the header, fonts, and canvas. Use its `cb-*` classes for new headers.
 
 ## Checks
 

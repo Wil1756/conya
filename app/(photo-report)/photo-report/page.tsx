@@ -323,16 +323,22 @@ export default function Home() {
 
   return (
     <main className="app-shell">
-      <header className="topbar">
-        <a className="brand" href={hubHref} aria-label="Open Conya Project Hub">
-          <span className="brand-mark">C</span>
-          <span>conya<span className="brand-period">.</span></span>
-        </a>
-        <span className="phase-label">Photo report</span>
-        <div className="topbar-actions">
-          <span className="draft-chip"><span className="status-dot" /> Local by default</span>
-          <div className="theme-controls-slot" />
-          <a className="hub-link" href={hubHref}>Project Hub</a>
+      <header className="cb-bar">
+        <div className="cb-bar-inner">
+          <a className="cb-brand" href={hubHref} aria-label="Open Conya Project Hub">
+            <span className="cb-brand-mark" aria-hidden="true">C</span>
+            <span>conya<span className="cb-brand-dot">.</span></span>
+          </a>
+          <nav className="cb-nav" aria-label="Location">
+            <a className="cb-crumb" href={hubHref}>Project Hub</a>
+            <span className="cb-crumb-sep" aria-hidden="true">/</span>
+            <span className="cb-crumb-current">Photo Report</span>
+          </nav>
+          <div className="cb-bar-actions">
+            <span className="cb-step-pill"><b>Step 1 of 3</b> Capture</span>
+            <div className="theme-controls-slot" />
+            <a className="cb-hub-link" href={hubHref}>All tools</a>
+          </div>
         </div>
       </header>
 
@@ -346,7 +352,7 @@ export default function Home() {
         <div className="eyebrow"><span className="eyebrow-line" /> DAILY SITE REPORT</div>
         <h1>From the field.<br /><span>Ready for the record.</span></h1>
         <p>Turn site photos and notes into a clear daily report that you can check, edit, and keep with the project.</p>
-        <div className="intro-meta"><span>01 — ADD NOTES</span><i /> <span>02 — REVIEW</span><i /> <span>03 — SAVE OR DOWNLOAD</span></div>
+        <div className="intro-meta"><span>01 — ADD NOTES</span><i /> <span>02 — REVIEW</span><i /> <span>03 — SAVE OR EXPORT</span></div>
       </section>
       <p className="workflow-help">Step 1 of the Conya workflow. For a project-linked report, choose a project in Project Hub and open this tool there. Add the date, work area, known observations, and photos; prepare the report, then check every detail. Conya prepares work records only; have a qualified site professional review the report before use.</p>
 
@@ -398,11 +404,24 @@ export default function Home() {
             </div>
           )}
 
-          <label className="field notes-field">
-            <span>Field notes <small>Messy is fine</small></span>
+          <div className="field notes-field">
+            <div className="field-label-row">
+              <span>Field notes <small>Messy is fine</small></span>
+              <button
+                type="button"
+                className="small-action"
+                onClick={() => {
+                  setDate(localDate());
+                  setLocation("West retaining wall, grid C");
+                  setWeather("Overcast, 24°C");
+                  setNotes("Poured west footing for grid C, 4-person crew on site.\nFormwork line and level checked and accepted.\nRebar is exposed at grid C3 near the construction joint; engineer inspection requested before close.\n12 m³ ready-mix concrete delivered, slump test passed.\nMinor honeycombing at the east formwork face; patch before curing.");
+                  setError("");
+                }}
+              >Use example notes</button>
+            </div>
             <textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder={"Paste today's observations, voice-to-text, or quick site notes…\n\nExample: poured west footing, 4 crew, rebar exposed at grid C3, needs engineer to inspect before close."} maxLength={10000} rows={6} />
             <span className="character-count">{notes.length.toLocaleString()} / 10,000</span>
-          </label>
+          </div>
 
           <div className={`mode-card${selectedProviderInfo ? " provider-ready" : ""}`}>
             <div className="mode-icon" aria-hidden="true">{selectedProviderInfo ? "✳" : "◎"}</div>

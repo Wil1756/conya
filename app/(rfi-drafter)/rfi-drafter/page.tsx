@@ -251,6 +251,26 @@ export default function Home() {
     }
   }
 
+  function loadExampleInstruction() {
+    const sample: SourceDocument = {
+      name: "Sample specification excerpt — drainage works.txt",
+      totalPages: 1,
+      pages: [{
+        page: 1,
+        text: "Section 5.3.2 Concrete cover. Unless otherwise shown on the approved drawings, concrete cover to reinforcement in footings cast against blinding shall be 50 mm. Where a wall meets a base slab, the cover at the wall-to-base junction shall be confirmed by the Engineer before reinforcement is fixed. Section 5.4.1 Drainage. Trench excavation shall be carried out to the lines, levels, and dimensions shown on drawing S-204. Any variation to the trench dimensions or bedding material requires a written instruction before work proceeds. Section 6.2 Testing. Concrete cube samples shall be taken for every 50 m3 placed. Slump tests shall be recorded for each delivery.",
+      }],
+    };
+    setDocument(sample);
+    setSelectedPages(getRelevantPages(sample, kind));
+    setSubject("Cover at wall-to-base junction");
+    setIssue("The west footing for grid C was poured on 12 December. Reinforcement at grid C3 near the wall-to-base junction has reduced cover. Site supervision requests confirmation before closing the joint.");
+    setQuestions("Please confirm the specified concrete cover at the wall-to-base junction where the retaining wall meets the base slab, and state whether drawing S-204 takes precedence over specification clause 5.3.2.");
+    setResponsePoints("");
+    setDraft(null);
+    setError("");
+    setSaveStatus("");
+  }
+
   function changeKind(nextKind: DraftKind) {
     setKind(nextKind);
     setDraft(null);
@@ -385,12 +405,22 @@ export default function Home() {
 
   return (
     <main className="shell">
-      <header className="topbar">
-        <a className="brand" href={hubHref} aria-label="Open Conya Project Hub">conya<b>.</b></a>
-        <span className="tool-label">RFI and variation drafts</span>
-        <div className="topbar-actions">
-          <div className="theme-controls-slot" />
-          <a className="hub-link" href={hubHref}>Project Hub</a>
+      <header className="cb-bar">
+        <div className="cb-bar-inner">
+          <a className="cb-brand" href={hubHref} aria-label="Open Conya Project Hub">
+            <span className="cb-brand-mark" aria-hidden="true">C</span>
+            <span>conya<span className="cb-brand-dot">.</span></span>
+          </a>
+          <nav className="cb-nav" aria-label="Location">
+            <a className="cb-crumb" href={hubHref}>Project Hub</a>
+            <span className="cb-crumb-sep" aria-hidden="true">/</span>
+            <span className="cb-crumb-current">RFI &amp; Variation Drafter</span>
+          </nav>
+          <div className="cb-bar-actions">
+            <span className="cb-step-pill"><b>Step 3 of 3</b> Document</span>
+            <div className="theme-controls-slot" />
+            <a className="cb-hub-link" href={hubHref}>All tools</a>
+          </div>
         </div>
       </header>
 
@@ -410,6 +440,10 @@ export default function Home() {
       <div className="workspace">
         <section className="panel" aria-labelledby="source-heading">
           <div className="panel-heading"><h2 id="source-heading"><span className="step">01</span>Project document and site context</h2></div>
+          <div className="example-row">
+            <span className="hint">No document yet? Try a fake specification excerpt.</span>
+            <button type="button" className="text-link" onClick={loadExampleInstruction} disabled={busy}>Use example instruction</button>
+          </div>
           <div className="segmented" role="group" aria-label="Draft type">
             <button type="button" aria-pressed={kind === "rfi"} onClick={() => changeKind("rfi")}>Request for information (RFI)</button>
             <button type="button" aria-pressed={kind === "variation"} onClick={() => changeKind("variation")}>Variation response</button>

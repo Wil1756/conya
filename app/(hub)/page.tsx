@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { mountThemeControls } from "../../shared/theme-controls.mjs";
 import {
@@ -195,6 +196,7 @@ type TimelineEntry =
   | { kind: "cost"; id: string; date: string; cost: HubCost }
   | { kind: "material-request"; id: string; date: string; materialRequest: HubMaterialRequest };
 type TimelineFilter = "all" | "open" | "overdue" | "complete";
+type HubTab = "overview" | "timeline" | "evidence" | "estimates" | "costs" | "materials";
 
 const STORAGE_KEY = "conya-project-hub-v1";
 const EVIDENCE_ACCEPT = ".jpg,.jpeg,.png,.webp,.pdf,.txt,application/pdf,text/plain,image/jpeg,image/png,image/webp";
@@ -273,6 +275,7 @@ export default function Home() {
   const [activityRecordId, setActivityRecordId] = useState("");
   const [editingActivityId, setEditingActivityId] = useState("");
   const [timelineFilter, setTimelineFilter] = useState<TimelineFilter>("all");
+  const [activeTab, setActiveTab] = useState<HubTab>("overview");
   const [evidenceLinkTarget, setEvidenceLinkTarget] = useState("");
   const [evidenceBusy, setEvidenceBusy] = useState(false);
   const [storageUsage, setStorageUsage] = useState("");
@@ -626,6 +629,7 @@ export default function Home() {
   }
 
   function editActivity(activity: HubActivity) {
+    setActiveTab("overview");
     setEditingActivityId(activity.id);
     setActivityKind(activity.kind);
     setActivityTitle(activity.title);
@@ -635,6 +639,7 @@ export default function Home() {
     setActivityRecordId(activity.recordId || "");
     setError("");
     setNotice("");
+    window.setTimeout(() => document.getElementById("activity-form")?.scrollIntoView({ behavior: "smooth" }), 0);
   }
 
   function changeActivityStatus(activity: HubActivity, status: HubActivity["status"]) {
@@ -660,6 +665,7 @@ export default function Home() {
 
   function startEstimate() {
     if (!selectedProject) return;
+    setActiveTab("estimates");
     setEditingEstimateId("");
     setEstimateTitle(`${selectedProject.name} estimate`);
     setEstimateCurrency("UGX");
@@ -674,6 +680,7 @@ export default function Home() {
   }
 
   function editEstimate(estimate: HubEstimate) {
+    setActiveTab("estimates");
     setEditingEstimateId(estimate.id);
     setEstimateTitle(estimate.title);
     setEstimateCurrency(estimate.currency);
@@ -743,6 +750,7 @@ export default function Home() {
   }
 
   function startCostEntry() {
+    setActiveTab("costs");
     setEditingCostId("");
     setCostDate(localDateValue());
     setCostCategory("Materials");
@@ -758,6 +766,7 @@ export default function Home() {
   }
 
   function editCostEntry(cost: HubCost) {
+    setActiveTab("costs");
     setEditingCostId(cost.id);
     setCostDate(cost.date);
     setCostCategory(cost.category);
@@ -840,6 +849,7 @@ export default function Home() {
   }
 
   function startMaterialRequest() {
+    setActiveTab("materials");
     resetMaterialRequestForm();
     setMaterialStatusDate(localDateValue());
     setShowMaterialRequestForm(true);
@@ -848,6 +858,7 @@ export default function Home() {
   }
 
   function editMaterialRequest(request: HubMaterialRequest) {
+    setActiveTab("materials");
     setEditingMaterialRequestId(request.id);
     setMaterialItem(request.item);
     setMaterialQuantity(request.quantity);
@@ -1214,22 +1225,200 @@ export default function Home() {
     }
   }
 
+  function loadSampleProject() {
+    setError("");
+    setNotice("");
+    try {
+      const existing = store.projects.find((project) => project.name.startsWith("Sample · "));
+      if (existing) {
+        setSelectedProjectId(existing.id);
+        setActiveTab("overview");
+        setNotice("Sample project is ready. Explore each tab, or open a workflow.");
+        return;
+      }
+      const today = new Date();
+      const isoDate = (offset: number) => {
+        const date = new Date(today);
+        date.setDate(date.getDate() + offset);
+        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+      };
+      let next = store;
+      const projectResult = addProject(next, {
+        name: "Sample · Kampala Drainage Package 2",
+        location: "Kampala, Uganda",
+        status: "active",
+        startDate: isoDate(-18),
+        endDate: isoDate(60),
+      });
+      next = projectResult.store as Store;
+      const projectId = projectResult.project.id;
+      const daily = addRecord(next, {
+        projectId,
+        type: "daily-log",
+        title: "Daily report — West retaining wall",
+        summary: "Poured the west footing for grid C with a 4-person crew. Formwork line and level checked and accepted. Rebar is exposed at grid C3 near the construction joint; engineer inspection requested before close. 12 m³ ready-mix delivered, slump test passed.",
+        open: true,
+      });
+      next = daily.store as Store;
+      const checklist = addRecord(next, {
+        projectId,
+        type: "checklist",
+        title: "Concrete pour checklist — West footing",
+        summary: "11 of 14 items verified complete. Formwork dimensions, line, and level checked. Cover at the wall-to-base junction still needs confirmation. Two items remain open for follow-up.",
+        open: true,
+      });
+      next = checklist.store as Store;
+      const rfi = addRecord(next, {
+        projectId,
+        type: "rfi",
+        title: "RFI 014 — Cover at wall-to-base junction",
+        summary: "Draft question on the specified concrete cover at the wall-to-base junction, citing drawing S-204 and specification clause 5.3.2. Awaiting reviewer sign-off before issue.",
+        open: false,
+      });
+      next = rfi.store as Store;
+      next = addActivity(next, {
+        projectId,
+        kind: "action",
+        title: "Close out rebar cover observation at grid C3",
+        dueDate: isoDate(-1),
+        status: "open",
+        owner: "Site engineer",
+        notes: "Inspect before the footing is closed. Link photos and the inspection note.",
+        recordId: daily.record.id,
+      }).store as Store;
+      next = addActivity(next, {
+        projectId,
+        kind: "milestone",
+        title: "Complete west footing pour",
+        dueDate: isoDate(3),
+        status: "open",
+        owner: "Site team",
+        notes: "",
+        recordId: "",
+      }).store as Store;
+      next = addActivity(next, {
+        projectId,
+        kind: "action",
+        title: "Confirm sheet piling delivery date",
+        dueDate: isoDate(6),
+        status: "open",
+        owner: "Procurement",
+        notes: "Supplier to confirm the delivery slot for the east trench.",
+        recordId: "",
+      }).store as Store;
+      const estimate = addEstimate(next, {
+        projectId,
+        title: "Drainage Package 2 — estimate draft",
+        currency: "UGX",
+        items: [
+          { description: "Excavate trench to formation level", quantity: "240", unit: "m³", unitRate: "18000" },
+          { description: "Supply and place concrete class 20/25", quantity: "85", unit: "m³", unitRate: "420000" },
+          { description: "Reinforcement bar, cut and fix", quantity: "4.5", unit: "tonne", unitRate: "3800000" },
+        ],
+        scope: "Trench excavation, concrete footing, and reinforcement for the west retaining wall.",
+        exclusions: "Sheet piling, dewatering, and reinstatement of the carriageway.",
+        assumptions: "Rates supplied by the site team. Verify quantities and tax treatment before use.",
+      });
+      next = estimate.store as Store;
+      const cost = addCost(next, {
+        projectId,
+        date: isoDate(-4),
+        category: "Materials",
+        description: "Reinforcement bar delivered — batch 1",
+        amount: "9500000",
+        currency: "UGX",
+        vendor: "Steel & Tube Uganda",
+        reference: "DN-0412",
+        estimateId: estimate.estimate.id,
+        estimateLineId: estimate.estimate.items[2].id,
+      });
+      next = cost.store as Store;
+      const materials = addMaterialRequest(next, {
+        projectId,
+        item: "Deformed reinforcement bar 16 mm",
+        quantity: "4.5",
+        unit: "tonne",
+        neededBy: isoDate(4),
+        purpose: "West footing and starter bars at grid C",
+        supplier: "Steel & Tube Uganda",
+        reference: "MR-022",
+        status: "requested",
+        receivedQuantity: "0",
+        statusDate: isoDate(-2),
+      });
+      next = materials.store as Store;
+      setStore(next);
+      setSelectedProjectId(projectId);
+      setActiveTab("overview");
+      setNotice("Sample project loaded. It uses fake data; explore the tabs or open a workflow.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The sample project could not be loaded.");
+    }
+  }
+
+  function renderCreateProjectForm() {
+    return (
+      <form className="form create-form" onSubmit={createProject}>
+        <div className="form-row">
+          <label>
+            Project name
+            <input value={projectName} onChange={(event) => setProjectName(event.target.value)} placeholder="e.g. Kampala Drainage Package 2" />
+          </label>
+          <label>
+            Site / location
+            <input value={projectLocation} onChange={(event) => setProjectLocation(event.target.value)} placeholder="Site or locality" />
+          </label>
+        </div>
+        <div className="form-row">
+          <label>
+            Status
+            <select value={projectStatus} onChange={(event) => setProjectStatus(event.target.value as Project["status"])}>
+              <option value="planned">Planned</option>
+              <option value="active">Active</option>
+              <option value="paused">Paused</option>
+              <option value="closed">Closed</option>
+            </select>
+          </label>
+          <label>
+            Start date
+            <input type="date" value={projectStart} onChange={(event) => setProjectStart(event.target.value)} />
+          </label>
+        </div>
+        <label>
+          End date
+          <input type="date" value={projectEnd} onChange={(event) => setProjectEnd(event.target.value)} />
+        </label>
+        <button className="button" type="submit" disabled={!hydrated || evidenceBusy}>Create project</button>
+      </form>
+    );
+  }
+
   return (
     <main className="shell">
-      <header className="topbar">
-        <div className="brand">conya<span className="brand-dot">.</span> <span className="tool-label">Project Hub</span></div>
-        <div className="topbar-actions">
-          <div className="theme-controls-slot" />
-          <button className="button secondary" type="button" disabled={!hydrated || evidenceBusy} onClick={exportBackup}>Download backup</button>
-          <button className="button secondary" type="button" disabled={!hydrated || evidenceBusy} onClick={() => fileInputRef.current?.click()}>Restore backup</button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json"
-            onChange={importBackup}
-            hidden
-            aria-label="Import JSON backup"
-          />
+      <header className="cb-bar">
+        <div className="cb-bar-inner">
+          <Link className="cb-brand" href="/" aria-label="Conya Project Hub">
+            <span className="cb-brand-mark" aria-hidden="true">C</span>
+            <span>conya<span className="cb-brand-dot">.</span></span>
+          </Link>
+          <nav className="cb-nav" aria-label="Location">
+            <span className="cb-crumb-current">Project Hub</span>
+            <span className="cb-crumb-sep" aria-hidden="true">/</span>
+            <span className="cb-crumb">Site-supervisor workspace</span>
+          </nav>
+          <div className="cb-bar-actions">
+            <div className="theme-controls-slot" />
+            <button className="button secondary" type="button" disabled={!hydrated || evidenceBusy} onClick={exportBackup}>Download backup</button>
+            <button className="button secondary" type="button" disabled={!hydrated || evidenceBusy} onClick={() => fileInputRef.current?.click()}>Restore backup</button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json"
+              onChange={importBackup}
+              hidden
+              aria-label="Import JSON backup"
+            />
+          </div>
         </div>
       </header>
 
@@ -1262,7 +1451,8 @@ export default function Home() {
         </article>
       )}
 
-      <div className="layout">
+      <div className={store.projects.length ? "layout" : "solo"}>
+        {store.projects.length > 0 && (
         <aside className="sidebar" aria-label="Projects">
           <h2>Projects</h2>
           <div className="project-list">
@@ -1274,6 +1464,7 @@ export default function Home() {
                 className={`project-button ${project.id === selectedProjectId ? "active" : ""}`}
                 onClick={() => {
                   setSelectedProjectId(project.id);
+                  setActiveTab("overview");
                   setEvidenceLinkTarget("");
                   resetCostForm();
                   resetMaterialRequestForm();
@@ -1285,57 +1476,104 @@ export default function Home() {
               </button>
             ))}
           </div>
+          <details className="sidebar-create">
+            <summary>+ New project</summary>
+            {renderCreateProjectForm()}
+          </details>
+          <p className="sidebar-note">Saved in this browser only. Export a backup to keep your records safe.</p>
         </aside>
+        )}
 
         <section className="content">
           {selectedProject ? (
             <>
-              <div className="intro">
-                <div>
+              <section className="project-hero">
+                <div className="project-hero-main">
+                  <p className="eyebrow">Project workspace</p>
                   <h1>{selectedProject.name}</h1>
-                  <p className="muted">
-                    {selectedProject.location || "Location not set"} · {selectedProject.status}
-                    {selectedProject.startDate ? ` · Started ${selectedProject.startDate}` : ""}
-                  </p>
-                  <p className="muted">Keep project records, follow-ups, and selected source files together in this browser. Conya prepares work records only; it does not provide or arrange construction services. Have a qualified project professional review records before relying on them.</p>
+                  <div className="meta-chips">
+                    <span className="meta-chip">{selectedProject.location || "Location not set"}</span>
+                    <span className="meta-chip">{selectedProject.status}</span>
+                    {selectedProject.startDate && <span className="meta-chip">Started {selectedProject.startDate}</span>}
+                  </div>
                 </div>
-                <span className="badge">{projectRecords.length} records · {projectMaterialRequests.length} materials requests · {projectEstimates.length} estimates · {projectCosts.length} actual costs</span>
-              </div>
+                <div className="hero-stats" aria-label="Project totals">
+                  <div><strong>{openItems.length}</strong><span>Open items</span></div>
+                  <div><strong>{projectRecords.length}</strong><span>Records</span></div>
+                  <div><strong>{projectActivities.filter((item) => item.status === "open").length}</strong><span>Open actions</span></div>
+                  <div><strong>{projectEvidence.length}</strong><span>Evidence files</span></div>
+                </div>
+              </section>
 
               {notice && <div className="notice" role="status">{notice}</div>}
               {error && <div className="notice error" role="alert">{error}</div>}
               {mediaWarning && <div className="notice error" role="alert">{mediaWarning}</div>}
               {storageWarning && <div className="notice" role="status">{storageWarning}</div>}
 
-              <div className="notice">One workflow: capture the day, check the work, draft the document, then keep the reviewed record here.</div>
+              <section className="flow-section" aria-label="Project workflows">
+                <div className="flow-head">
+                  <div>
+                    <h2>One workflow, start to signed record</h2>
+                    <p className="muted">Use the steps in order, or jump to the task you need. Every tool prepares a draft for your review.</p>
+                  </div>
+                </div>
+                <div className="flow-grid">
+                  <article className="flow-card">
+                    <div className="flow-top"><span className="flow-step">Step 01 · Capture</span><span className="flow-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h3l2-2h6l2 2h3v12H4z" /><circle cx="12" cy="13" r="3.5" /></svg></span></div>
+                    <h3>Photo Report</h3>
+                    <p>Turn site photos and rough notes into a dated daily report with a clear defect list.</p>
+                    <div className="flow-foot">
+                      <span className="flow-meta">Daily log</span>
+                      <button className="flow-open" type="button" disabled={!hydrated || evidenceBusy} onClick={() => openWorkflow("photo-report", selectedProject)}>Open tool <span aria-hidden="true">↗</span></button>
+                    </div>
+                  </article>
+                  <article className="flow-card">
+                    <div className="flow-top"><span className="flow-step">Step 02 · Check</span><span className="flow-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="m8.5 12.5 2.5 2.5 4.5-5" /></svg></span></div>
+                    <h3>Civil Checklist</h3>
+                    <p>Walk the site with a defined list. Add notes, photos, and the status for every item.</p>
+                    <div className="flow-foot">
+                      <span className="flow-meta">Walkthrough</span>
+                      <button className="flow-open" type="button" disabled={!hydrated || evidenceBusy} onClick={() => openWorkflow("checklist", selectedProject)}>Open tool <span aria-hidden="true">↗</span></button>
+                    </div>
+                  </article>
+                  <article className="flow-card">
+                    <div className="flow-top"><span className="flow-step">Step 03 · Document</span><span className="flow-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v5h5" /><path d="M10 13h5M10 17h5" /></svg></span></div>
+                    <h3>RFI / Variation Drafter</h3>
+                    <p>Turn a PDF or text instruction into a source-backed question or variation-response draft.</p>
+                    <div className="flow-foot">
+                      <span className="flow-meta">Formal document</span>
+                      <button className="flow-open" type="button" disabled={!hydrated || evidenceBusy} onClick={() => openWorkflow("rfi-drafter", selectedProject)}>Open tool <span aria-hidden="true">↗</span></button>
+                    </div>
+                  </article>
+                </div>
+              </section>
 
-              <div className="grid" aria-label="Project workflows">
-                <article className="card workflow-card">
-                  <p className="muted">Step 1 · Capture</p>
-                  <h3>Photo / daily report</h3>
-                  <p className="muted">Review photos and field notes into a dated daily record.</p>
-                  <div className="workflow-actions">
-                    <button className="link-button" type="button" disabled={!hydrated || evidenceBusy} onClick={() => openWorkflow("photo-report", selectedProject)}>Open workflow</button>
-                  </div>
-                </article>
-                <article className="card workflow-card">
-                  <p className="muted">Step 2 · Check</p>
-                  <h3>Civil checklist</h3>
-                  <p className="muted">Record item notes, evidence references, statuses, and follow-up.</p>
-                  <div className="workflow-actions">
-                    <button className="link-button" type="button" disabled={!hydrated || evidenceBusy} onClick={() => openWorkflow("checklist", selectedProject)}>Open workflow</button>
-                  </div>
-                </article>
-                <article className="card workflow-card">
-                  <p className="muted">Step 3 · Document</p>
-                  <h3>RFI / variation</h3>
-                  <p className="muted">Draft a source-backed question or noncommittal variation response.</p>
-                  <div className="workflow-actions">
-                    <button className="link-button" type="button" disabled={!hydrated || evidenceBusy} onClick={() => openWorkflow("rfi-drafter", selectedProject)}>Open workflow</button>
-                  </div>
-                </article>
+              <div className="tabbar" role="tablist" aria-label="Project sections">
+                {([
+                  ["overview", "Overview", openItems.length],
+                  ["timeline", "Timeline", projectTimeline.length],
+                  ["evidence", "Evidence", projectEvidence.length],
+                  ["estimates", "Estimates", projectEstimates.length],
+                  ["costs", "Costs", projectCosts.length],
+                  ["materials", "Materials", projectMaterialRequests.length],
+                ] as Array<[HubTab, string, number]>).map(([id, label, count]) => (
+                  <button
+                    key={id}
+                    role="tab"
+                    id={`tab-${id}`}
+                    aria-selected={activeTab === id}
+                    aria-controls={`panel-${id}`}
+                    className={`tab ${activeTab === id ? "active" : ""}`}
+                    type="button"
+                    onClick={() => setActiveTab(id)}
+                  >
+                    {label}<span className="tab-count">{count}</span>
+                  </button>
+                ))}
               </div>
 
+              {activeTab === "overview" && (
+              <div className="tab-panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
               <div className="columns">
                 <section className="card">
                   <h2>Open items</h2>
@@ -1359,7 +1597,7 @@ export default function Home() {
                   )}
                 </section>
 
-                <section className="card">
+                <section className="card" id="activity-form">
                   <h2>{editingActivityId ? "Edit timeline item" : "Add a milestone or follow-up"}</h2>
                   <form className="form" onSubmit={saveActivity}>
                     <label>
@@ -1429,7 +1667,11 @@ export default function Home() {
                   </form>
                 </section>
               </div>
+              </div>
+              )}
 
+              {activeTab === "estimates" && (
+              <div className="tab-panel" id="panel-estimates" role="tabpanel" aria-labelledby="tab-estimates">
               <section className="card estimate-section" id="estimate-builder">
                 <div className="timeline-heading">
                   <div>
@@ -1603,7 +1845,11 @@ export default function Home() {
                   !estimateItems.length && <div className="empty">No estimate drafts for this project yet.</div>
                 )}
               </section>
+              </div>
+              )}
 
+              {activeTab === "materials" && (
+              <div className="tab-panel" id="panel-materials" role="tabpanel" aria-labelledby="tab-materials">
               <section className="card materials-section" id="materials-requests">
                 <div className="timeline-heading">
                   <div>
@@ -1784,7 +2030,11 @@ export default function Home() {
                   <div className="empty">No materials requests yet. Add only items and quantities confirmed by the site team.</div>
                 )}
               </section>
+              </div>
+              )}
 
+              {activeTab === "costs" && (
+              <div className="tab-panel" id="panel-costs" role="tabpanel" aria-labelledby="tab-costs">
               <section className="card cost-section" id="project-costs">
                 <div className="timeline-heading">
                   <div>
@@ -1956,8 +2206,12 @@ export default function Home() {
                   {!projectCosts.length && <div className="empty">Cost records you add will appear here with their project history and evidence links.</div>}
                 </div>
               </section>
+              </div>
+              )}
 
-              <section className="card" style={{ marginTop: 12 }}>
+              {activeTab === "timeline" && (
+              <div className="tab-panel" id="panel-timeline" role="tabpanel" aria-labelledby="tab-timeline">
+              <section className="card">
                 <div className="timeline-heading">
                   <div>
                     <h2>Project timeline</h2>
@@ -2095,8 +2349,12 @@ export default function Home() {
                   <div className="empty">{projectTimeline.length ? "No timeline items match this filter." : "No timeline activity yet. Add milestones or follow-ups, or save reviewed workflow records."}</div>
                 )}
               </section>
+              </div>
+              )}
 
-              <section className="card" style={{ marginTop: 12 }}>
+              {activeTab === "evidence" && (
+              <div className="tab-panel" id="panel-evidence" role="tabpanel" aria-labelledby="tab-evidence">
+              <section className="card">
                 <h2>Project evidence</h2>
                 <p className="muted">
                   Keep selected site photos, receipts, and source files beside this project. Files are stored in this browser&apos;s IndexedDB, not uploaded or synced.
@@ -2195,8 +2453,12 @@ export default function Home() {
                   <div className="empty">No evidence files yet. Add selected source files here to keep them available with this project.</div>
                 )}
               </section>
+              </div>
+              )}
 
-              <section className="card" style={{ marginTop: 12 }}>
+              {activeTab === "overview" && (
+              <div className="tab-panel" role="tabpanel" aria-labelledby="tab-overview">
+              <section className="card">
                 <h2>Recent records</h2>
                 {projectRecords.length ? (
                   <div className="record-list">
@@ -2220,58 +2482,61 @@ export default function Home() {
                   <div className="empty">No records yet. Open a workflow, review the result, then save a concise record here.</div>
                 )}
               </section>
+              </div>
+              )}
             </>
           ) : (
-            <div>
-              <div className="intro">
-                <div>
-                  <h1>Project Hub</h1>
-                  <p className="muted">Create a project to connect daily records, document drafts, QA/checklist follow-up, and actual costs.</p>
-                </div>
-              </div>
+            <div className="welcome">
               {notice && <div className="notice" role="status">{notice}</div>}
               {error && <div className="notice error" role="alert">{error}</div>}
-              <div className="empty">No project selected. Create the first project below.</div>
+              <section className="welcome-hero">
+                <div className="welcome-copy">
+                  <p className="eyebrow"><span className="eyebrow-line" aria-hidden="true" />Handoff-style site supervision</p>
+                  <h1>Site evidence in.<br /><span className="highlight">Paperwork you can sign out.</span></h1>
+                  <p className="welcome-lead">Conya turns site photos, rough notes, and PDF instructions into daily reports, inspection checklists, RFIs, and variations. You review every line before it becomes a project record.</p>
+                  <div className="welcome-actions">
+                    <button className="button big" type="button" disabled={!hydrated || evidenceBusy} onClick={loadSampleProject}>Explore the sample project <span aria-hidden="true">→</span></button>
+                    <a className="button secondary big" href="#create-project">Create a project</a>
+                  </div>
+                  <ol className="welcome-steps">
+                    <li><span>01</span><div><strong>Capture</strong><p>Photos and rough notes become a daily report.</p></div></li>
+                    <li><span>02</span><div><strong>Check</strong><p>A site walkthrough becomes a checklist record.</p></div></li>
+                    <li><span>03</span><div><strong>Document</strong><p>A PDF becomes an RFI or variation draft.</p></div></li>
+                  </ol>
+                </div>
+                <div className="welcome-art" aria-hidden="true">
+                  <div className="doc-card doc-back" />
+                  <div className="doc-card doc-main">
+                    <div className="doc-strip" />
+                    <span className="doc-kicker">DAILY SITE REPORT</span>
+                    <strong>Kampala Drainage Package</strong>
+                    <div className="doc-line" style={{ width: "72%" }} />
+                    <div className="doc-line" style={{ width: "94%" }} />
+                    <div className="doc-line" style={{ width: "84%" }} />
+                    <div className="doc-row"><span className="doc-chip">4 activities</span><span className="doc-chip doc-chip-warn">1 defect flagged</span></div>
+                    <div className="doc-row"><span className="doc-chip doc-chip-ok">Ready for review</span></div>
+                  </div>
+                  <div className="float-card float-a"><span aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7" /></svg></span> Checked against notes</div>
+                  <div className="float-card float-b"><span aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v5h5" /></svg></span> Saved to project</div>
+                </div>
+              </section>
+              <section className="card welcome-create" id="create-project">
+                <div className="welcome-create-copy">
+                  <h2>Start your project</h2>
+                  <p className="muted">Create a workspace for a real site. Everything stays in this browser until you export a backup.</p>
+                  <ul className="welcome-notes">
+                    <li>Free · no account or API key needed</li>
+                    <li>Local by default · AI mode is opt-in</li>
+                    <li>Draft records for qualified review</li>
+                  </ul>
+                </div>
+                {renderCreateProjectForm()}
+              </section>
+              <p className="footnote">Conya prepares work records only. It does not provide or arrange construction services. Have a qualified project professional review records before relying on them.</p>
             </div>
           )}
 
-          <section className="card" style={{ marginTop: 12 }}>
-            <h2>Create project</h2>
-            <form className="form" onSubmit={createProject}>
-              <div className="form-row">
-                <label>
-                  Project name
-                  <input value={projectName} onChange={(event) => setProjectName(event.target.value)} placeholder="Project name" />
-                </label>
-                <label>
-                  Site / location
-                  <input value={projectLocation} onChange={(event) => setProjectLocation(event.target.value)} placeholder="Site or locality" />
-                </label>
-              </div>
-              <div className="form-row">
-                <label>
-                  Status
-                  <select value={projectStatus} onChange={(event) => setProjectStatus(event.target.value as Project["status"])}>
-                    <option value="planned">Planned</option>
-                    <option value="active">Active</option>
-                    <option value="paused">Paused</option>
-                    <option value="closed">Closed</option>
-                  </select>
-                </label>
-                <label>
-                  Start date
-                  <input type="date" value={projectStart} onChange={(event) => setProjectStart(event.target.value)} />
-                </label>
-              </div>
-              <label>
-                End date
-                <input type="date" value={projectEnd} onChange={(event) => setProjectEnd(event.target.value)} />
-              </label>
-              <button className="button" type="submit" disabled={!hydrated || evidenceBusy}>Create project</button>
-            </form>
-          </section>
-
-          <p className="muted" style={{ fontSize: 13 }}>
+          <p className="footnote">
             Project data stays in this browser profile. JSON backups include evidence file contents; keep the backup secure and off Git. Browser storage can still be cleared or limited by the browser.
           </p>
         </section>

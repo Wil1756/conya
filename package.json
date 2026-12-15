@@ -2,6 +2,11 @@
   "name": "conya",
   "version": "0.1.0",
   "private": true,
+  "homepage": "https://conya.vercel.app/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Wil1756/conya.git"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
