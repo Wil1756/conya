@@ -132,7 +132,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   font-size: 15px;
   font-weight: 800;
   margin-bottom: 7px;
+  padding: 0;
+  cursor: pointer;
 }
+.upload-icon:hover { filter: brightness(.97); }
+.upload-icon:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
 .drop-zone p { margin: 0 0 4px; color: var(--ink); font-size: 13px; }
 .drop-zone > span { color: var(--muted); font-size: 11px; }
 .text-button {

@@ -5,6 +5,7 @@ import ConyaLogo from "../../_components/conya-logo";
 import HeaderMenu from "../../_components/header-menu";
 import ShareStrip from "../../_components/share-strip";
 import SiteFooter from "../../_components/site-footer";
+import DateField from "../../_components/date-field";
 import { buildPhotoReportShareText } from "../../../shared/record-sharing.mjs";
 import { appBasePath, serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
 
@@ -622,7 +623,7 @@ export default function Home() {
             <div className="field-grid">
               <label className="field">
                 <span>Date of work</span>
-                <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+                <DateField label="Date of work" value={date} onChange={setDate} />
               </label>
               <label className="field">
                 <span>Work area or location <small>Optional</small></span>
@@ -648,7 +649,7 @@ export default function Home() {
               onDrop={onDrop}
             >
               <input ref={inputRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={onFileChange} aria-label="Choose site photos" />
-              <div className="upload-icon" aria-hidden="true">↑</div>
+              <button type="button" className="upload-icon" onClick={() => inputRef.current?.click()} aria-label="Choose site photos" title="Choose site photos">↑</button>
               <p><button className="text-button" type="button" onClick={() => inputRef.current?.click()}>Choose photos</button> or drop them here</p>
               <span>JPEG, PNG or WebP · up to 5 MB each</span>
             </div>
@@ -763,7 +764,7 @@ export default function Home() {
                 {reviewNotice && <p className="review-note" role="status">{reviewNotice}</p>}
 
                 <div className="report-fields">
-                  <label className="field"><span>Date</span><input type="date" value={report.date} onChange={(event) => updateReport("date", event.target.value)} /></label>
+                  <label className="field"><span>Date</span><DateField label="Date" value={report.date} onChange={(value) => updateReport("date", value)} /></label>
                   <label className="field"><span>Prepared by</span><input value={report.preparedBy} onChange={(event) => updateReport("preparedBy", event.target.value)} placeholder="Not provided" maxLength={120} /></label>
                   <label className="field"><span>Location</span><input value={report.location} onChange={(event) => updateReport("location", event.target.value)} placeholder="Not provided" maxLength={120} /></label>
                   <label className="field"><span>Weather</span><input value={report.weather} onChange={(event) => updateReport("weather", event.target.value)} placeholder="Not provided" maxLength={120} /></label>
@@ -810,7 +811,7 @@ export default function Home() {
                       <div className="signoff-grid">
                         <label className="field"><span>Reviewer name</span><input value={signOff.reviewerName} onChange={(event) => updateSignOff("reviewerName", event.target.value)} placeholder="e.g. J. Namukasa" maxLength={120} /></label>
                         <label className="field"><span>Role</span><input value={signOff.reviewerRole} onChange={(event) => updateSignOff("reviewerRole", event.target.value)} placeholder="e.g. Resident engineer" maxLength={120} /></label>
-                        <label className="field"><span>Review date</span><input type="date" value={signOff.reviewedOn} onChange={(event) => updateSignOff("reviewedOn", event.target.value)} /></label>
+                        <label className="field"><span>Review date</span><DateField label="Review date" value={signOff.reviewedOn} onChange={(value) => updateSignOff("reviewedOn", value)} /></label>
                         <label className="field"><span>Decision</span><select value={signOff.decision} onChange={(event) => updateSignOff("decision", event.target.value as SignOffDecision)}>{Object.entries(decisionLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                         <label className="field signoff-wide"><span>Comment <small>{signOff.decision === "returned" ? "Required when returned" : "Optional"}</small></span><textarea value={signOff.comment} onChange={(event) => updateSignOff("comment", event.target.value)} rows={2} placeholder="What did you check or what must change?" maxLength={1000} /></label>
                       </div>

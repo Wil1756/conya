@@ -604,6 +604,34 @@
 
 .cb-menu-actions.single { grid-template-columns: 1fr; }
 
+/* Date fields with a working calendar button (native date input + picker). */
+.cb-date-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.cb-date-field input[type="date"] { min-width: 0; }
+
+.cb-date-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid var(--conya-line);
+  border-radius: 9px;
+  background: var(--conya-panel);
+  color: var(--conya-ink);
+  cursor: pointer;
+}
+
+.cb-date-button:hover { border-color: var(--conya-muted, var(--conya-line)); background: var(--conya-soft); }
+.cb-date-button:focus-visible { outline: 3px solid var(--conya-focus); outline-offset: 2px; }
+
 @media print {
   .cb-footer,
   .cb-offline { display: none !important; }

@@ -5,6 +5,7 @@ import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "re
 import ConyaLogo from "../_components/conya-logo";
 import HeaderMenu from "../_components/header-menu";
 import SiteFooter from "../_components/site-footer";
+import DateField from "../_components/date-field";
 import {
   COST_CATEGORIES,
   MATERIAL_REQUEST_STATUSES,
@@ -1382,12 +1383,12 @@ export default function Home() {
           </label>
           <label>
             Start date
-            <input type="date" value={projectStart} onChange={(event) => setProjectStart(event.target.value)} />
+            <DateField label="Start date" value={projectStart} onChange={setProjectStart} />
           </label>
         </div>
         <label>
           End date
-          <input type="date" value={projectEnd} onChange={(event) => setProjectEnd(event.target.value)} />
+          <DateField label="End date" value={projectEnd} onChange={setProjectEnd} />
         </label>
         <button className="button" type="submit" disabled={!hydrated || evidenceBusy}>Create project</button>
       </form>
@@ -1618,7 +1619,7 @@ export default function Home() {
                     <div className="form-row">
                       <label>
                         Due date
-                        <input type="date" value={activityDueDate} onChange={(event) => setActivityDueDate(event.target.value)} />
+                        <DateField label="Due date" value={activityDueDate} onChange={setActivityDueDate} />
                       </label>
                       <label>
                         Owner (optional)
@@ -1887,7 +1888,7 @@ export default function Home() {
                     <div className="form-row">
                       <label>
                         Needed by (optional)
-                        <input type="date" value={materialNeededBy} onChange={(event) => setMaterialNeededBy(event.target.value)} />
+                        <DateField label="Needed by" value={materialNeededBy} onChange={setMaterialNeededBy} />
                       </label>
                       <label>
                         Status
@@ -1917,7 +1918,7 @@ export default function Home() {
                     {editingMaterialRequestId && (
                       <label>
                         Status date
-                        <input required type="date" value={materialStatusDate} onChange={(event) => setMaterialStatusDate(event.target.value)} />
+                        <DateField required label="Status date" value={materialStatusDate} onChange={setMaterialStatusDate} />
                       </label>
                     )}
                     {editingMaterialRequestId && (
@@ -2073,7 +2074,7 @@ export default function Home() {
                     <div className="form-row">
                       <label>
                         Date
-                        <input required type="date" value={costDate} onChange={(event) => setCostDate(event.target.value)} />
+                        <DateField required label="Date" value={costDate} onChange={setCostDate} />
                       </label>
                       <label>
                         Category

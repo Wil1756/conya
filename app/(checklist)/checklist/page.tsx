@@ -6,6 +6,7 @@ import ConyaLogo from "../../_components/conya-logo";
 import HeaderMenu from "../../_components/header-menu";
 import ShareStrip from "../../_components/share-strip";
 import SiteFooter from "../../_components/site-footer";
+import DateField from "../../_components/date-field";
 import { buildChecklistShareText } from "../../../shared/record-sharing.mjs";
 import { serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
 
@@ -447,7 +448,7 @@ export default function Home() {
           <div className="meta-grid">
             <label className="field">
               <span>Date</span>
-              <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+              <DateField label="Date" value={date} onChange={setDate} />
             </label>
             <label className="field">
               <span>Site / location</span>
