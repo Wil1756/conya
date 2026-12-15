@@ -4,6 +4,8 @@ import Image from "next/image";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import ConyaLogo from "../../_components/conya-logo";
 import HeaderMenu from "../../_components/header-menu";
+import ShareStrip from "../../_components/share-strip";
+import { buildChecklistShareText } from "../../../shared/record-sharing.mjs";
 import { serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
 
 type Status = "not-checked" | "suggested-complete" | "verified-complete" | "needs-action";
@@ -211,6 +213,7 @@ export default function Home() {
   const [projectId, setProjectId] = useState("");
   const [saveStatus, setSaveStatus] = useState("");
   const [hubHref, setHubHref] = useState("");
+  const [appOrigin, setAppOrigin] = useState("");
   const photoUrls = useRef(new Set<string>());
   const currentItems = checklists[checklistId];
   const checklistName = useMemo(
@@ -225,6 +228,19 @@ export default function Home() {
     action: currentItems.filter((item) => item.status === "needs-action").length,
     unchecked: currentItems.filter((item) => item.status === "not-checked").length,
   }), [currentItems]);
+  const shareText = useMemo(() => currentItems.length
+    ? buildChecklistShareText({
+        checklistName,
+        date,
+        site,
+        items: currentItems.map((item) => ({
+          title: item.title,
+          notes: item.notes,
+          status: item.status,
+          photos: item.photos.map((photo) => photo.file.name),
+        })),
+      }, { projectName: projectName || undefined, appUrl: appOrigin || undefined })
+    : "", [checklistName, date, site, currentItems, projectName, appOrigin]);
 
   useEffect(() => {
     const activePhotoUrls = photoUrls.current;
@@ -233,6 +249,7 @@ export default function Home() {
     setProjectId(params.get("projectId") ?? "");
     setDate(localDate());
     setHubHref(serviceBaseUrl("hub"));
+    setAppOrigin(serviceOrigin("hub"));
     function receiveHubAck(event: MessageEvent) {
       if (event.origin !== serviceOrigin("hub")) return;
       if (event.data?.channel !== "conya-project-hub" || event.data?.version !== 1) return;
@@ -549,6 +566,7 @@ export default function Home() {
             </button>
           )}
           {saveStatus && <p className="export-note" role="status">{saveStatus}</p>}
+          {currentItems.length > 0 && <ShareStrip text={shareText} primary={false} />}
           <p className="export-note">The export contains item notes and photo filenames, not the image files. This is a working record draft, not proof of regulatory or legal compliance.</p>
         </aside>
       </div>

@@ -375,6 +375,79 @@
 .cb-menu-action:hover:not(:disabled) { background: var(--conya-soft); }
 .cb-menu-action:disabled { opacity: .55; cursor: wait; }
 
+/* WhatsApp-friendly record sharing, used by Photo Report and Civil Checklist. */
+.cb-share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 14px;
+  padding: 12px 13px;
+  border: 1px solid var(--conya-line);
+  border-radius: 12px;
+  background: var(--conya-soft);
+}
+
+.cb-share-copy {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+
+.cb-share-copy strong {
+  display: block;
+  font-size: 12px;
+}
+
+.cb-share-copy span {
+  display: block;
+  margin-top: 2px;
+  color: var(--conya-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.cb-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.cb-share-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 6px 11px;
+  border: 1px solid var(--conya-line);
+  border-radius: 9px;
+  background: var(--conya-panel);
+  color: var(--conya-ink);
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cb-share-button:hover { border-color: var(--conya-muted); }
+
+.cb-share-button.primary {
+  border-color: var(--conya-accent-border);
+  background: var(--conya-accent);
+  color: var(--conya-on-accent);
+}
+
+.cb-share-button.primary:hover { filter: brightness(.96); }
+
+.cb-share-status {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--conya-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 @media (max-width: 760px) {
   .cb-bar-inner {
     flex-wrap: nowrap;

@@ -75,6 +75,10 @@ Every generated report starts in `draft`. The review state is visible on the rep
 
 Reviewed means a person checked the report. It does not confirm that the work is complete. The report panel and the printable letterhead both show the current state.
 
+## Share on WhatsApp
+
+When a report exists, the **Share on WhatsApp** strip creates a short text summary: report reference, project, date, location, weather, preparer, activities, defects with severity and photo references, recommendations, review state, and reviewer sign-off. **Share on WhatsApp** opens `https://wa.me/?text=…` with the message ready to send. **Copy message** copies the same text for any chat or app. The text is built fully in the browser by `shared/record-sharing.mjs`; it has a 1,600-character cap and lists stop at 8 activities, 8 defects, and 4 recommendations. Photos stay on the device; only filenames are listed. No WhatsApp account, API, key, or paid service is used. When the user opens WhatsApp, the text leaves through WhatsApp under its own terms.
+
 ## Print-ready PDF letterhead
 
 When a report exists, **Print / Save PDF** opens the browser print dialog with a clean A4 letterhead: Conya mark, report reference (`DSR-YYYYMMDD`), project name, review state, report fields, activities, defects table, photo references, recommendations, and a reviewer sign-off block with a signature line. Printing always uses the light paper colours, even when the screen is in dark mode. Choose "Save as PDF" in the browser print dialog to keep a PDF file. This runs fully in the browser and needs no PDF service or paid key. Photo files are listed by filename only and are not embedded.

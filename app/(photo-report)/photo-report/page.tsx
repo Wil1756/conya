@@ -3,6 +3,8 @@
 import { ChangeEvent, DragEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import ConyaLogo from "../../_components/conya-logo";
 import HeaderMenu from "../../_components/header-menu";
+import ShareStrip from "../../_components/share-strip";
+import { buildPhotoReportShareText } from "../../../shared/record-sharing.mjs";
 import { appBasePath, serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
 
 type Severity = "low" | "medium" | "high" | "unassessed";
@@ -303,6 +305,7 @@ export default function Home() {
   const [projectId, setProjectId] = useState("");
   const [saveStatus, setSaveStatus] = useState("");
   const [hubHref, setHubHref] = useState("");
+  const [appOrigin, setAppOrigin] = useState("");
 
   useEffect(() => {
     const activeUrls = photoUrls.current;
@@ -311,6 +314,7 @@ export default function Home() {
     setProjectId(params.get("projectId") ?? "");
     setDate(localDate());
     setHubHref(serviceBaseUrl("hub"));
+    setAppOrigin(serviceOrigin("hub"));
     fetch(`${appBasePath("photo-report")}/api/generate`)
       .then(async (response) => {
         if (!response.ok) throw new Error("Could not check the optional model configuration.");
@@ -354,6 +358,9 @@ export default function Home() {
 
   const photoNames = useMemo(() => photos.map((photo) => photo.file.name), [photos]);
   const selectedProviderInfo = providers.find((item) => item.id === selectedProvider) ?? providers[0] ?? null;
+  const shareText = useMemo(() => report
+    ? buildPhotoReportShareText(report, { projectName: projectName || undefined, appUrl: appOrigin || undefined })
+    : "", [report, projectName, appOrigin]);
 
   function addPhotos(files: FileList | File[]) {
     setError("");
@@ -815,6 +822,8 @@ export default function Home() {
                     <p className="signoff-hint">Not signed off. Check the report, then use “Mark ready for review” to open the sign-off block. The reviewer records their name, role, review date and decision here.</p>
                   )}
                 </section>
+
+                <ShareStrip text={shareText} />
 
                 <div className="draft-note"><span>✳</span><p>{report.review.state === "reviewed" ? "Signed off by a reviewer. Sign-off means a person checked this report; it does not confirm the work is complete." : "This is a draft work record, not a verified site record. A qualified site professional must review it before use."}</p></div>
               </div>
