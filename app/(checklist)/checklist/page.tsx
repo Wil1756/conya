@@ -4,6 +4,7 @@ import Image from "next/image";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { mountThemeControls } from "../../../shared/theme-controls.mjs";
 import { serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
+import SiteFooter from "../../_components/site-footer";
 
 type Status = "not-checked" | "suggested-complete" | "verified-complete" | "needs-action";
 type PhotoEvidence = { id: string; file: File; preview: string };
@@ -554,10 +555,7 @@ export default function Home() {
         </aside>
       </div>
 
-      <footer className="footer">
-        <span>CONYA · LOCAL PROJECT WORKFLOW</span>
-        <span>DRAFT WORK RECORD · QUALIFIED HUMAN REVIEW REQUIRED</span>
-      </footer>
+      <SiteFooter />
     </main>
   );
 }
