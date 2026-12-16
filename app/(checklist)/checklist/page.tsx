@@ -9,6 +9,7 @@ import SiteFooter from "../../_components/site-footer";
 import DateField from "../../_components/date-field";
 import { buildChecklistShareText } from "../../../shared/record-sharing.mjs";
 import { serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
+import SiteFooter from "../../_components/site-footer";
 
 type Status = "not-checked" | "suggested-complete" | "verified-complete" | "needs-action";
 type PhotoEvidence = { id: string; file: File; preview: string };
