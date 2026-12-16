@@ -32,6 +32,9 @@ jobs:
       - name: Install packages
         run: npm ci
 
+      - name: Lint code
+        run: npm run lint
+
       - name: Check types
         run: npm run typecheck
 
