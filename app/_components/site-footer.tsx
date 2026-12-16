@@ -6,7 +6,7 @@ export default function SiteFooter() {
     <footer className="cb-footer">
       <div className="cb-footer-inner">
         <div className="cb-footer-brand">
-          <Link className="cb-brand" href="/" aria-label="Conya Project Hub">
+          <Link className="cb-brand" href="/" aria-label="Conya home">
             <ConyaLogo />
           </Link>
           <p className="cb-footer-promise">Site evidence in. Paperwork you can sign out.</p>
