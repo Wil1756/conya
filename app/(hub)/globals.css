@@ -192,7 +192,8 @@ textarea { min-height: 100px; resize: vertical; }
 .estimate-print { display: none; }
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; }
-  .sidebar { border-right: 0; border-bottom: 1px solid var(--line); }
+  .layout .content { order: 0; }
+  .layout .sidebar { order: 1; border-right: 0; border-bottom: 1px solid var(--line); }
   .project-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid { grid-template-columns: 1fr; }
   .columns { grid-template-columns: 1fr; }
@@ -703,7 +704,8 @@ label { font-size: 12.5px; gap: 6px; }
 }
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; }
-  .sidebar { position: static; height: auto; overflow: visible; border-right: 0; border-bottom: 1px solid var(--line); padding: 20px 16px; }
+  .layout .content { order: 0; }
+  .layout .sidebar { order: 1; position: static; height: auto; overflow: visible; border-right: 0; border-bottom: 1px solid var(--line); padding: 20px 16px; }
   .project-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .content { padding: 20px 16px 48px; }
   .welcome { padding: 0 16px; }

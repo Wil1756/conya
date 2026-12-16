@@ -1456,6 +1456,9 @@ export default function Home() {
         </article>
       )}
 
+      {!hydrated ? (
+        <div className="solo"><section className="content"><p className="muted">Loading your workspace…</p></section></div>
+      ) : (
       <div className={store.projects.length ? "layout" : "solo"}>
         {store.projects.length > 0 && (
         <aside className="sidebar" aria-label="Projects">
@@ -2577,6 +2580,7 @@ export default function Home() {
           </p>
         </section>
       </div>
+      )}
       <SiteFooter />
     </main>
   );
