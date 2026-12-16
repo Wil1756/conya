@@ -2525,6 +2525,37 @@ export default function Home() {
                   <div className="float-card float-b"><span aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v5h5" /></svg></span> Saved to project</div>
                 </div>
               </section>
+              <section className="sector-strip" aria-label="Built for civil site work">
+                <div className="sector-head">
+                  <div>
+                    <p className="eyebrow">Built for the work you supervise</p>
+                    <h2>Roads, buildings, water, and site safety.</h2>
+                  </div>
+                  <p>Use one workflow for the records a site team actually signs: daily logs, inspections, RFIs, and variations.</p>
+                </div>
+                <div className="sector-grid">
+                  <article className="sector-card">
+                    <span className="sector-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20 9 4h6l5 16" /><path d="M7.5 13h9" /><path d="M6 17h12" /></svg></span>
+                    <strong>Roads &amp; drainage</strong>
+                    <p>Earthworks, culverts, retaining walls, and trench records.</p>
+                  </article>
+                  <article className="sector-card">
+                    <span className="sector-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20V8l8-4 8 4v12" /><path d="M9 20v-6h6v6" /><path d="M8 10h.01M16 10h.01" /></svg></span>
+                    <strong>Buildings</strong>
+                    <p>Footings, frames, pours, finishes, and handover checks.</p>
+                  </article>
+                  <article className="sector-card">
+                    <span className="sector-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z" /><path d="M9 14a3 3 0 0 0 3 3" /></svg></span>
+                    <strong>Water &amp; sanitation</strong>
+                    <p>Pipes, chambers, testing, and reinstatement evidence.</p>
+                  </article>
+                  <article className="sector-card">
+                    <span className="sector-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 3 8v5c0 5 4 7 9 8 5-1 9-3 9-8V8z" /><path d="m8.5 12 2.5 2.5 4.5-5" /></svg></span>
+                    <strong>Site safety</strong>
+                    <p>Walkthrough checks, open actions, and review-ready records.</p>
+                  </article>
+                </div>
+              </section>
               <section className="card welcome-create" id="create-project">
                 <div className="welcome-create-copy">
                   <h2>Start your project</h2>

@@ -14,31 +14,17 @@ export default function SiteFooter() {
             Free, local-first site records for civil and construction teams in Uganda and East Africa.
           </p>
         </div>
-        <nav className="cb-footer-col" aria-label="Workflow">
-          <strong>Workflow</strong>
+      </div>
+      <div className="cb-footer-bottom">
+        <span>© 2026 Conya</span>
+        <nav className="cb-footer-links" aria-label="Footer">
           <Link href="/photo-report">Photo Report</Link>
           <Link href="/checklist">Civil Checklist</Link>
           <Link href="/rfi-drafter">RFI &amp; Variation</Link>
           <Link href="/">Project Hub</Link>
+          <a href="https://conya.vercel.app/" target="_blank" rel="noreferrer">Live app</a>
+          <a href="https://github.com/Wil1756/conya" target="_blank" rel="noreferrer">GitHub</a>
         </nav>
-        <div className="cb-footer-col">
-          <strong>Trust</strong>
-          <span>No account required</span>
-          <span>Data stays in your browser</span>
-          <span>Offline-ready after first load</span>
-          <span>Draft records only</span>
-        </div>
-        <div className="cb-footer-col">
-          <strong>Project</strong>
-          <a href="https://conya.vercel.app/" target="_blank" rel="noreferrer">Live app ↗</a>
-          <a href="https://github.com/Wil1756/conya" target="_blank" rel="noreferrer">GitHub ↗</a>
-          <Link href="/#create-project">Start a project</Link>
-          <a href="https://github.com/Wil1756/conya/blob/main/docs/product-direction.md" target="_blank" rel="noreferrer">Product direction ↗</a>
-        </div>
-      </div>
-      <div className="cb-footer-bottom">
-        <span>© 2026 Conya</span>
-        <span>Built for Uganda and East Africa</span>
         <span>Draft work records · not a substitute for professional review</span>
       </div>
     </footer>
