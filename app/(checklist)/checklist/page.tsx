@@ -2,7 +2,12 @@
 
 import Image from "next/image";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
-import { mountThemeControls } from "../../../shared/theme-controls.mjs";
+import ConyaLogo from "../../_components/conya-logo";
+import HeaderMenu from "../../_components/header-menu";
+import ShareStrip from "../../_components/share-strip";
+import SiteFooter from "../../_components/site-footer";
+import DateField from "../../_components/date-field";
+import { buildChecklistShareText } from "../../../shared/record-sharing.mjs";
 import { serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
 import SiteFooter from "../../_components/site-footer";
 
@@ -195,7 +200,6 @@ function downloadMarkdown(input: {
 }
 
 export default function Home() {
-  useEffect(() => mountThemeControls(), []);
   const [checklistId, setChecklistId] = useState<ChecklistId>("concrete-pour");
   const [checklists, setChecklists] = useState<Record<ChecklistId, ChecklistItem[]>>(() => ({
     "concrete-pour": makeItems(CHECKLISTS[0].items),
@@ -212,6 +216,7 @@ export default function Home() {
   const [projectId, setProjectId] = useState("");
   const [saveStatus, setSaveStatus] = useState("");
   const [hubHref, setHubHref] = useState("");
+  const [appOrigin, setAppOrigin] = useState("");
   const photoUrls = useRef(new Set<string>());
   const currentItems = checklists[checklistId];
   const checklistName = useMemo(
@@ -226,6 +231,19 @@ export default function Home() {
     action: currentItems.filter((item) => item.status === "needs-action").length,
     unchecked: currentItems.filter((item) => item.status === "not-checked").length,
   }), [currentItems]);
+  const shareText = useMemo(() => currentItems.length
+    ? buildChecklistShareText({
+        checklistName,
+        date,
+        site,
+        items: currentItems.map((item) => ({
+          title: item.title,
+          notes: item.notes,
+          status: item.status,
+          photos: item.photos.map((photo) => photo.file.name),
+        })),
+      }, { projectName: projectName || undefined, appUrl: appOrigin || undefined })
+    : "", [checklistName, date, site, currentItems, projectName, appOrigin]);
 
   useEffect(() => {
     const activePhotoUrls = photoUrls.current;
@@ -234,6 +252,7 @@ export default function Home() {
     setProjectId(params.get("projectId") ?? "");
     setDate(localDate());
     setHubHref(serviceBaseUrl("hub"));
+    setAppOrigin(serviceOrigin("hub"));
     function receiveHubAck(event: MessageEvent) {
       if (event.origin !== serviceOrigin("hub")) return;
       if (event.data?.channel !== "conya-project-hub" || event.data?.version !== 1) return;
@@ -385,19 +404,18 @@ export default function Home() {
       <header className="cb-bar">
         <div className="cb-bar-inner">
           <a className="cb-brand" href={hubHref} aria-label="Open Conya Project Hub">
-            <span className="cb-brand-mark" aria-hidden="true">C</span>
-            <span>conya<span className="cb-brand-dot">.</span></span>
+            <ConyaLogo />
           </a>
           <nav className="cb-nav" aria-label="Location">
             <a className="cb-crumb" href={hubHref}>Project Hub</a>
             <span className="cb-crumb-sep" aria-hidden="true">/</span>
             <span className="cb-crumb-current">Civil Checklist</span>
           </nav>
-          <div className="cb-bar-actions">
-            <span className="cb-step-pill"><b>Step 2 of 3</b> Check</span>
-            <div className="theme-controls-slot" />
-            <a className="cb-hub-link" href={hubHref}>All tools</a>
-          </div>
+                      <div className="cb-bar-actions">
+              <span className="cb-step-pill"><b>Step 2 of 3</b> Check</span>
+              <HeaderMenu />
+              <a className="cb-hub-link" href={hubHref}>Project Hub</a>
+            </div>
         </div>
       </header>
 
@@ -431,7 +449,7 @@ export default function Home() {
           <div className="meta-grid">
             <label className="field">
               <span>Date</span>
-              <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+              <DateField label="Date" value={date} onChange={setDate} />
             </label>
             <label className="field">
               <span>Site / location</span>
@@ -551,6 +569,7 @@ export default function Home() {
             </button>
           )}
           {saveStatus && <p className="export-note" role="status">{saveStatus}</p>}
+          {currentItems.length > 0 && <ShareStrip text={shareText} primary={false} />}
           <p className="export-note">The export contains item notes and photo filenames, not the image files. This is a working record draft, not proof of regulatory or legal compliance.</p>
         </aside>
       </div>

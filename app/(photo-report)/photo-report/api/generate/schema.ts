@@ -1,6 +1,23 @@
-export const SCHEMA_VERSION = 1 as const;
+export const SCHEMA_VERSION = 2 as const;
 
 export type Severity = "low" | "medium" | "high" | "unassessed";
+
+export type ReviewState = "draft" | "in-review" | "reviewed";
+
+export type SignOffDecision = "approved" | "approved-with-comments" | "returned";
+
+export type SignOff = {
+  reviewerName: string;
+  reviewerRole: string;
+  decision: SignOffDecision;
+  comment: string;
+  reviewedOn: string;
+};
+
+export type Review = {
+  state: ReviewState;
+  signOff: SignOff | null;
+};
 
 export type Defect = {
   description: string;
@@ -13,10 +30,12 @@ export type DailyReport = {
   date: string;
   location: string;
   weather: string;
+  preparedBy: string;
   activities: string[];
   defects: Defect[];
   referencedPhotos: string[];
   recommendations: string[];
+  review: Review;
 };
 
 export type PhotoInput = {
@@ -29,6 +48,7 @@ export type ReportInput = {
   date: string;
   location: string;
   weather: string;
+  preparedBy: string;
   notes: string;
   photos: PhotoInput[];
 };
@@ -90,10 +110,13 @@ export function normalizeReport(value: unknown, input: ReportInput): DailyReport
     date: stringValue(input.date, 32),
     location: stringValue(input.location, 120),
     weather: stringValue(input.weather, 120),
+    preparedBy: stringValue(input.preparedBy, 120),
     activities: stringArray(data.activities, LIMITS.maxActivities, LIMITS.maxItemLength),
     defects,
     referencedPhotos: stringArray(data.referencedPhotos, LIMITS.maxPhotos, 255).filter((name) => validPhotos.has(name)),
     recommendations: stringArray(data.recommendations, LIMITS.maxRecommendations, LIMITS.maxItemLength),
+    // Every generated report starts as an unsigned draft. Only a person signs it off in the editor.
+    review: { state: "draft", signOff: null },
   };
 }
 

@@ -17,7 +17,9 @@ The workflow follows the order of a site day:
 
 The rule that comes from Handoff: the output must look like a document a person can sign. A raw chat answer is not enough.
 
-Start with [Phase 0: setup and free stack](docs/phase-0-setup.md). Read [Product direction](docs/product-direction.md) for the Handoff-style product rules and the next phase ideas. See the [Phase 0 audit](docs/audit-phase-0.md), the [Uganda and East Africa competitive scan](docs/competitive-scan.md), the [payments plan](docs/payments-plan.md), and the [GitHub achievements plan](docs/github-achievements.md).
+Start with [Phase 0: setup and free stack](docs/phase-0-setup.md). Read [Product direction](docs/product-direction.md) for the Handoff-style product rules and the next phase ideas. Read the [marketing, problem-fit, and valuation brief](docs/marketing-strategy.md) for the Uganda market evidence, value range, growth plan, and logo rules. Read the [field challenges and next-step note](docs/next-step-brainstorm.md) for the ranked field problems and the WhatsApp sharing design. Read the [offline and speed notes](docs/offline-and-speed.md) for the installable app, caching rules, and measured load times. See the [Phase 0 audit](docs/audit-phase-0.md), the [Uganda and East Africa competitive scan](docs/competitive-scan.md), the [payments plan](docs/payments-plan.md), and the [GitHub achievements plan](docs/github-achievements.md).
+
+Conya is installable and offline-ready. After the first online visit in a production build, the app shell and workflow pages are stored on the device. Repeat opens use local files, and the four tools open without a signal. Local-mode records stay in the browser. AI routes still need a connection.
 
 ## Project structure
 
@@ -62,6 +64,8 @@ Open [http://localhost:3000](http://localhost:3000) for the Hub, or:
 - [http://localhost:3000/rfi-drafter](http://localhost:3000/rfi-drafter)
 
 There is one port and one process. No account, API key, database, or external service is required for local mode.
+
+Offline install and the service worker run only in a production build (`npm run build` then `npm run start`). They need HTTPS on a hosted site or `localhost` on your device. Use the browser install icon, or **Settings → Install Conya** when the browser offers it. On iPhone and iPad, use **Share → Add to Home Screen**.
 
 ## Privacy and free-stack summary
 
@@ -133,6 +137,6 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). Project and evidence metadata remain in browser local storage; file bytes use IndexedDB. Existing Phase 5 (`v1`), Phase 6 (`v2`), Phase 7 (`v3`), Phase 8 (`v4`), and Phase 9 (`v5`) data migrate in place to the current schema `v6` while preserving projects, records, estimates, costs, materials requests, timeline items, and evidence metadata. A backup includes selected evidence files as base64 data in JSON and restores them offline; backups are limited to 75 MB, and the evidence library is limited to 50 MB total, 10 MB per file, and 200 files. Only JPEG, PNG, WebP, PDF, and UTF-8 text files are accepted. Browser storage may be cleared, quota-limited, or unavailable, so keep an exported backup in an approved local location. The Hub does not upload, sync, authenticate, or interpret photos/files. It does not include OCR.
 
-All four tools use one **Uganda Cranes** colour system, taken from the black, yellow, red, and white of the Uganda Airlines livery. Black is the ink and the complete/verified mark, yellow is the main action and focus, and red marks critical, error, or remove. A light/dark toggle follows the device preference until the user chooses a theme; that choice is saved in the browser. The in-app **Color guide** explains the accent and status meanings. These tools prepare drafts and work records for qualified human review; Conya does not provide or arrange construction services.
+All four tools use one **Uganda Cranes** colour system, taken from the black, yellow, red, and white of the Uganda Airlines livery. Black is the ink and the complete/verified mark, yellow is the main action and focus, and red marks critical, error, or remove. All four routes share one footer and one header. The header **Settings** menu holds the appearance choice (Auto follows the device preference, or pick Light or Dark), the in-app **Color guide** for the accent and status meanings, the **Install Conya** action when the browser offers install, and, in the Hub, the backup download and restore actions. These tools prepare drafts and work records for qualified human review; Conya does not provide or arrange construction services.
 
 The existing GitHub Copilot issue automation is paused. It only triggers on issues a maintainer manually labels; this Phase 4 workflow does not enable or run it.

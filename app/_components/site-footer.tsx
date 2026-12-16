@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ConyaLogo from "./conya-logo";
 
 export default function SiteFooter() {
   return (
@@ -6,8 +7,7 @@ export default function SiteFooter() {
       <div className="cb-footer-inner">
         <div className="cb-footer-brand">
           <Link className="cb-brand" href="/" aria-label="Conya Project Hub">
-            <span className="cb-brand-mark" aria-hidden="true">C</span>
-            <span>conya<span className="cb-brand-dot">.</span></span>
+            <ConyaLogo />
           </Link>
           <p className="cb-footer-promise">Site evidence in. Paperwork you can sign out.</p>
           <p className="cb-footer-note">
@@ -25,6 +25,7 @@ export default function SiteFooter() {
           <strong>Trust</strong>
           <span>No account required</span>
           <span>Data stays in your browser</span>
+          <span>Offline-ready after first load</span>
           <span>Draft records only</span>
           <span>Qualified review required</span>
         </div>

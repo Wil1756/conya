@@ -1,0 +1,41 @@
+{
+  "name": "Conya — Site records you can sign",
+  "short_name": "Conya",
+  "description": "Free, local-first site records for civil and construction teams in Uganda and East Africa. Turn site evidence into reports, checklists, RFIs, and variations you can review and sign.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f4f0",
+  "theme_color": "#fcdc04",
+  "categories": ["business", "productivity", "utilities"],
+  "lang": "en",
+  "dir": "ltr",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/conya-mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Photo Report",
+      "short_name": "Report",
+      "url": "/photo-report",
+      "description": "Turn site photos and notes into a signed-ready daily report."
+    },
+    {
+      "name": "Civil Checklist",
+      "short_name": "Checklist",
+      "url": "/checklist",
+      "description": "Walk the site and record what needs action."
+    },
+    {
+      "name": "RFI & Variation Drafter",
+      "short_name": "RFI",
+      "url": "/rfi-drafter",
+      "description": "Draft a question or variation from an instruction."
+    }
+  ]
+}

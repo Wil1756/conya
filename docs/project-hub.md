@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. The Hub and the three tools share one app and one light/dark theme toggle. With no saved choice, the page follows the device preference; an explicit choice is saved in browser storage. Use **Color guide** in the header to review the accent and status meanings.
+Open `http://localhost:3000`. The Hub and the three tools share one app and one header **Settings** menu. Auto appearance follows the device preference; Light or Dark is saved in browser storage. The menu also holds the **Color guide** and, in the Hub, the backup download and restore actions.
 
 The tools are routes in the same app:
 

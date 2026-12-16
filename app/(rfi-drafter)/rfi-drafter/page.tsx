@@ -1,7 +1,9 @@
 "use client";
 
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
-import { mountThemeControls } from "../../../shared/theme-controls.mjs";
+import ConyaLogo from "../../_components/conya-logo";
+import HeaderMenu from "../../_components/header-menu";
+import SiteFooter from "../../_components/site-footer";
 import { appBasePath, serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
 import SiteFooter from "../../_components/site-footer";
 
@@ -164,7 +166,6 @@ function downloadMarkdown(draft: Draft) {
 }
 
 export default function Home() {
-  useEffect(() => mountThemeControls(), []);
   const [kind, setKind] = useState<DraftKind>("rfi");
   const [document, setDocument] = useState<SourceDocument | null>(null);
   const [selectedPages, setSelectedPages] = useState<number[]>([]);
@@ -409,8 +410,7 @@ export default function Home() {
       <header className="cb-bar">
         <div className="cb-bar-inner">
           <a className="cb-brand" href={hubHref} aria-label="Open Conya Project Hub">
-            <span className="cb-brand-mark" aria-hidden="true">C</span>
-            <span>conya<span className="cb-brand-dot">.</span></span>
+            <ConyaLogo />
           </a>
           <nav className="cb-nav" aria-label="Location">
             <a className="cb-crumb" href={hubHref}>Project Hub</a>
@@ -419,8 +419,8 @@ export default function Home() {
           </nav>
           <div className="cb-bar-actions">
             <span className="cb-step-pill"><b>Step 3 of 3</b> Document</span>
-            <div className="theme-controls-slot" />
-            <a className="cb-hub-link" href={hubHref}>All tools</a>
+            <HeaderMenu />
+            <a className="cb-hub-link" href={hubHref}>Project Hub</a>
           </div>
         </div>
       </header>

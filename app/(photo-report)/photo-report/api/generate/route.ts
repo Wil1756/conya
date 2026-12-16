@@ -21,6 +21,7 @@ function validateInput(value: unknown): ReportInput {
   const date = stringValue(data.date, 32);
   const location = stringValue(data.location, 120);
   const weather = stringValue(data.weather, 120);
+  const preparedBy = stringValue(data.preparedBy, 120);
   const notes = stringValue(data.notes, 10000);
   if (!Array.isArray(data.photos) || data.photos.length > LIMITS.maxPhotos) {
     throw new Error(`Choose no more than ${LIMITS.maxPhotos} photos.`);
@@ -44,7 +45,7 @@ function validateInput(value: unknown): ReportInput {
   }
   if (totalImageBytes > LIMITS.maxTotalBytes) throw new Error("Selected photos must total 12 MB or less.");
   if (!notes && !photos.length) throw new Error("Add at least one site note or photo to create a report.");
-  return { date, location, weather, notes, photos };
+  return { date, location, weather, preparedBy, notes, photos };
 }
 
 export async function GET() {

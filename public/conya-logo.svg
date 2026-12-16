@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 120" role="img" aria-label="Conya — Site records you can sign">
+  <g transform="translate(8 12) scale(2)">
+    <rect x="1.5" y="1.5" width="45" height="45" rx="12.5" fill="#fcdc04" stroke="#b38f00" stroke-width="1.5"/>
+    <path d="M32.8 15.2A12.5 12.5 0 1 0 33 32.6" fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="36.4" cy="22.4" r="3" fill="#c8102e"/>
+  </g>
+  <text x="122" y="64" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="46" font-weight="800" letter-spacing="-2" fill="#111111">conya<tspan fill="#c8102e">.</tspan></text>
+  <text x="124" y="88" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="800" letter-spacing="2.4" fill="#5c5c5c">SITE RECORDS YOU CAN SIGN</text>
+</svg>
