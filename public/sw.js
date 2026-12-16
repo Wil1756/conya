@@ -2,7 +2,7 @@
    Local mode never sends records anywhere. This worker only caches same-origin
    pages and static files. API routes are never cached. */
 
-const VERSION = "conya-v2";
+const VERSION = "conya-v3";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const OFFLINE_URL = "/offline.html";
@@ -103,21 +103,17 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     event.respondWith((async () => {
       const pageCache = await caches.open(PAGE_CACHE);
-      const cached = await pageCache.match(request, { ignoreSearch: true });
-      const network = fetch(request)
-        .then(async (response) => {
-          if (response.ok) await pageCache.put(request, response.clone());
-          return response;
-        })
-        .catch(() => null);
-      if (cached) {
-        // Show the saved page now and refresh it for the next visit.
-        event.waitUntil(network);
-        return cached;
+      try {
+        const response = await fetch(request);
+        if (response.ok) await pageCache.put(request, response.clone());
+        return response;
+      } catch {
+        const cached =
+          (await pageCache.match(request, { ignoreSearch: true })) ||
+          (await pageCache.match("/", { ignoreSearch: true }));
+        if (cached) return cached;
+        return offlineNavigation(request);
       }
-      const response = await network;
-      if (response) return response;
-      return offlineNavigation(request);
     })());
     return;
   }
