@@ -63,7 +63,6 @@ import {
   validateEvidenceFile,
 } from "../../shared/project-hub-evidence.mjs";
 import { serviceBaseUrl } from "../../shared/service-urls.mjs";
-import SiteFooter from "../_components/site-footer";
 
 // The tools are routes in this same app, so a save arrives from this origin.
 function allowedWorkflowOrigins() {

@@ -5,7 +5,6 @@ import ConyaLogo from "../../_components/conya-logo";
 import HeaderMenu from "../../_components/header-menu";
 import SiteFooter from "../../_components/site-footer";
 import { appBasePath, serviceBaseUrl, serviceOrigin } from "../../../shared/service-urls.mjs";
-import SiteFooter from "../../_components/site-footer";
 
 type DraftKind = "rfi" | "variation";
 type SourcePage = { page: number; text: string };
