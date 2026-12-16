@@ -834,3 +834,32 @@
     transition-duration: .01ms !important;
   }
 }
+
+/* Design system: keyboard focus, interaction, and motion baseline. */
+:where(button, a, input, select, textarea, [role="button"]):focus-visible {
+  outline: 2px solid var(--conya-focus);
+  outline-offset: 2px;
+}
+
+.button:hover,
+.link-button:hover,
+.hub-link:hover {
+  filter: brightness(0.96);
+}
+
+.button:active,
+.link-button:active,
+.hub-link:active {
+  transform: translateY(1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
