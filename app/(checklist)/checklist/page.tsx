@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import ConyaLogo from "../../_components/conya-logo";
 import HeaderMenu from "../../_components/header-menu";
@@ -402,9 +403,9 @@ export default function Home() {
     <main className="shell">
       <header className="cb-bar">
         <div className="cb-bar-inner">
-          <a className="cb-brand" href={hubHref} aria-label="Open Conya Project Hub">
+          <Link className="cb-brand" href="/" aria-label="Conya home">
             <ConyaLogo />
-          </a>
+          </Link>
           <nav className="cb-nav" aria-label="Location">
             <a className="cb-crumb" href={hubHref}>Project Hub</a>
             <span className="cb-crumb-sep" aria-hidden="true">/</span>

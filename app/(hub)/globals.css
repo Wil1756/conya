@@ -499,6 +499,9 @@ label { font-size: 12.5px; gap: 6px; }
   color: var(--ink);
   font-weight: 800;
 }
+.welcome-create-fields { display: grid; gap: 18px; min-width: 0; }
+.welcome-saved-projects { display: grid; gap: 10px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.welcome-saved-projects > p { margin: 0; font-size: 13px; }
 .create-form { gap: 12px; }
 .sector-strip {
   margin: 8px 0 18px;

@@ -328,7 +328,7 @@ export default function Home() {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       const loaded = raw ? migrateStore(JSON.parse(raw)) : createStore();
       setStore(loaded as Store);
-      setSelectedProjectId(loaded.projects[0]?.id ?? "");
+      setSelectedProjectId("");
       loadedSuccessfully = true;
     } catch {
       setError("Browser data could not be read or migrated. Import a valid Conya backup before continuing.");
@@ -954,6 +954,13 @@ export default function Home() {
     downloadBlob(new Blob([markdown], { type: "text/markdown;charset=utf-8" }), `${estimate.title.trim().replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "estimate"}-draft.md`);
   }
 
+  function goHome() {
+    setSelectedProjectId("");
+    setActiveTab("overview");
+    setEvidenceLinkTarget("");
+    window.scrollTo(0, 0);
+  }
+
   function openWorkflow(tool: "photo-report" | "rfi-drafter" | "checklist", project: Project) {
     const url = new URL(`${serviceBaseUrl(tool)}/`);
     url.searchParams.set("project", project.name);
@@ -1399,7 +1406,7 @@ export default function Home() {
     <main className="shell">
       <header className="cb-bar">
         <div className="cb-bar-inner">
-          <Link className="cb-brand" href="/" aria-label="Conya Project Hub">
+          <Link className="cb-brand" href="/" aria-label="Conya home" onClick={goHome}>
             <ConyaLogo />
           </Link>
           <nav className="cb-nav" aria-label="Location">
@@ -1459,8 +1466,8 @@ export default function Home() {
       {!hydrated ? (
         <div className="solo"><section className="content"><p className="muted">Loading your workspace…</p></section></div>
       ) : (
-      <div className={store.projects.length ? "layout" : "solo"}>
-        {store.projects.length > 0 && (
+      <div className={selectedProject ? "layout" : "solo"}>
+        {selectedProject && store.projects.length > 0 && (
         <aside className="sidebar" aria-label="Projects">
           <h2>Projects</h2>
           <div className="project-list">
@@ -2569,7 +2576,34 @@ export default function Home() {
                     <li>Draft records for qualified review</li>
                   </ul>
                 </div>
-                {renderCreateProjectForm()}
+                <div className="welcome-create-fields">
+                  {store.projects.length > 0 && (
+                    <div className="welcome-saved-projects">
+                      <p className="muted">Open a saved project:</p>
+                      <div className="project-list">
+                        {store.projects.map((project) => (
+                          <button
+                            key={project.id}
+                            type="button"
+                            disabled={!hydrated || evidenceBusy}
+                            className="project-button"
+                            onClick={() => {
+                              setSelectedProjectId(project.id);
+                              setActiveTab("overview");
+                              setEvidenceLinkTarget("");
+                              resetCostForm();
+                              resetMaterialRequestForm();
+                            }}
+                          >
+                            {project.name}
+                            <small>{project.location || "Location not set"} · {project.status}</small>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {renderCreateProjectForm()}
+                </div>
               </section>
               <p className="footnote">Conya prepares work records only. It does not provide or arrange construction services. Have a qualified project professional review records before relying on them.</p>
             </div>
