@@ -1052,7 +1052,7 @@ const CHILD_ORIGINS = new Set([
   "http://localhost:3002",
 ]);
 
-const RECORD_TYPES = new Set(["daily-log", "rfi", "variation", "checklist"]);
+const RECORD_TYPES = new Set(["daily-log", "rfi", "variation", "checklist", "method-statement"]);
 
 export function saveMessageToStore(store, origin, message, allowedOrigins = CHILD_ORIGINS) {
   if (!allowedOrigins.has(origin)) {

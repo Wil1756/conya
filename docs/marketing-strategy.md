@@ -25,7 +25,7 @@ The product rules are part of the value:
 - No paid keys, paid services, or payment methods are required.
 - The core workflow is free.
 - Every record shows that a qualified person must review it.
-- The current branch adds one header **Settings** menu for appearance, colour guide, and Hub backup.
+- The header **Settings** menu holds appearance (Light or Dark), the **Install Conya** action when the browser offers it, and, in the Hub, the backup download and restore actions.
 - The brand promise is visible in the logo lockup: **conya. Site records you can sign.**
 
 What is not there yet:

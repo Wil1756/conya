@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. The Hub and the three tools share one app and one header **Settings** menu. Auto appearance follows the device preference; Light or Dark is saved in browser storage. The menu also holds the **Color guide** and, in the Hub, the backup download and restore actions.
+Open `http://localhost:3000`. The Hub and the three tools share one app and one header **Settings** menu. Appearance is Light or Dark; on first visit it follows the device preference until you save a choice. The menu also holds the **Install Conya** action when the browser offers it and, in the Hub, the backup download and restore actions.
 
 The tools are routes in the same app:
 

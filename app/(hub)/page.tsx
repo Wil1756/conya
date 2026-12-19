@@ -6,6 +6,7 @@ import ConyaLogo from "../_components/conya-logo";
 import HeaderMenu from "../_components/header-menu";
 import SiteFooter from "../_components/site-footer";
 import DateField from "../_components/date-field";
+import InfrastructureModel, { MODEL_META, type ModelKind, type ModelMarker } from "../_components/infrastructure-model";
 import {
   COST_CATEGORIES,
   MATERIAL_REQUEST_STATUSES,
@@ -82,7 +83,7 @@ type Project = {
 type HubRecord = {
   id: string;
   projectId: string;
-  type: "daily-log" | "rfi" | "variation" | "checklist";
+  type: "daily-log" | "rfi" | "variation" | "checklist" | "method-statement";
   title: string;
   summary: string;
   open: boolean;
@@ -214,6 +215,7 @@ const recordLabels: Record<HubRecord["type"], string> = {
   rfi: "RFI draft",
   variation: "Variation draft",
   checklist: "Civil checklist",
+  "method-statement": "Method statement",
 };
 
 const materialStatusLabels: Record<MaterialRequestStatus, string> = {
@@ -241,6 +243,56 @@ function formatDueDate(value?: string) {
 function localDateValue() {
   const date = new Date();
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function ModelIcon({ kind }: { kind: ModelKind }) {
+  if (kind === "building") {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 20V8l8-4 8 4v12" /><path d="M9 20v-6h6v6" /><path d="M8 10h.01M16 10h.01" />
+      </svg>
+    );
+  }
+  if (kind === "water") {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z" /><path d="M9 14a3 3 0 0 0 3 3" />
+      </svg>
+    );
+  }
+  if (kind === "safety") {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 3 3 8v5c0 5 4 7 9 8 5-1 9-3 9-8V8z" /><path d="m8.5 12 2.5 2.5 4.5-5" />
+      </svg>
+    );
+  }
+  if (kind === "bridge") {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 17h18" /><path d="M5 17V9" /><path d="M19 17V9" /><path d="M5 9h14" /><path d="M9 17V12" /><path d="M15 17V12" />
+      </svg>
+    );
+  }
+  if (kind === "dam") {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 20V6l8-3 8 3v14" /><path d="M4 20h16" /><path d="M12 3v17" />
+      </svg>
+    );
+  }
+  if (kind === "remodel") {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 20V10l6-4v14" /><path d="M10 20V6l10-3v17" /><path d="M13 10h4" /><path d="M13 14h4" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 20 9 4h6l5 16" /><path d="M7.5 13h9" /><path d="M6 17h12" />
+    </svg>
+  );
 }
 
 function minorUnitsInput(value: string, currency: string) {
@@ -278,6 +330,9 @@ export default function Home() {
   const [editingActivityId, setEditingActivityId] = useState("");
   const [timelineFilter, setTimelineFilter] = useState<TimelineFilter>("all");
   const [activeTab, setActiveTab] = useState<HubTab>("overview");
+  const [modelKind, setModelKind] = useState<ModelKind>("road");
+  const [projectModelKind, setProjectModelKind] = useState<ModelKind>("road");
+  const [sketchUrl, setSketchUrl] = useState("");
   const [evidenceLinkTarget, setEvidenceLinkTarget] = useState("");
   const [evidenceBusy, setEvidenceBusy] = useState(false);
   const [storageUsage, setStorageUsage] = useState("");
@@ -489,6 +544,18 @@ export default function Home() {
     () => selectedProject ? timelineForProject(store, selectedProject.id) as TimelineEntry[] : [],
     [store, selectedProject],
   );
+
+  const modelMarkers = useMemo<ModelMarker[]>(() => {
+    const markers: ModelMarker[] = [];
+    const firstOpen = openItems[0];
+    if (firstOpen) markers.push({ label: firstOpen.title, tone: "danger" });
+    for (const activity of projectActivities.filter((item) => item.status === "open")) {
+      if (markers.length >= 3) break;
+      markers.push({ label: activity.title, tone: "accent" });
+    }
+    if (!markers.length) return MODEL_META[projectModelKind].markers;
+    return markers;
+  }, [openItems, projectActivities, projectModelKind]);
 
   const visibleTimeline = projectTimeline.filter((entry) => {
     if (timelineFilter === "all") return true;
@@ -961,6 +1028,17 @@ export default function Home() {
     window.scrollTo(0, 0);
   }
 
+  function openProject(project: Project) {
+    setSelectedProjectId(project.id);
+    setActiveTab("overview");
+    setEvidenceLinkTarget("");
+    resetCostForm();
+    resetMaterialRequestForm();
+    setNotice(`${project.name} opened.`);
+    setError("");
+    window.setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 0);
+  }
+
   function openWorkflow(tool: "photo-report" | "rfi-drafter" | "checklist", project: Project) {
     const url = new URL(`${serviceBaseUrl(tool)}/`);
     url.searchParams.set("project", project.name);
@@ -1411,8 +1489,6 @@ export default function Home() {
           </Link>
           <nav className="cb-nav" aria-label="Location">
             <span className="cb-crumb-current">Project Hub</span>
-            <span className="cb-crumb-sep" aria-hidden="true">/</span>
-            <span className="cb-crumb">Site-supervisor workspace</span>
           </nav>
           <div className="cb-bar-actions">
             <HeaderMenu
@@ -1464,7 +1540,7 @@ export default function Home() {
       )}
 
       {!hydrated ? (
-        <div className="solo"><section className="content"><p className="muted">Loading your workspace…</p></section></div>
+        <div className="solo"><section className="content"><p className="muted">Loading your project…</p></section></div>
       ) : (
       <div className={selectedProject ? "layout" : "solo"}>
         {selectedProject && store.projects.length > 0 && (
@@ -1477,13 +1553,7 @@ export default function Home() {
                 type="button"
                 disabled={!hydrated || evidenceBusy}
                 className={`project-button ${project.id === selectedProjectId ? "active" : ""}`}
-                onClick={() => {
-                  setSelectedProjectId(project.id);
-                  setActiveTab("overview");
-                  setEvidenceLinkTarget("");
-                  resetCostForm();
-                  resetMaterialRequestForm();
-                }}
+                onClick={() => openProject(project)}
                 aria-pressed={project.id === selectedProjectId}
               >
                 {project.name}
@@ -1504,7 +1574,7 @@ export default function Home() {
             <>
               <section className="project-hero">
                 <div className="project-hero-main">
-                  <p className="eyebrow">Project workspace</p>
+                  <p className="eyebrow">Project Hub</p>
                   <h1>{selectedProject.name}</h1>
                   <div className="meta-chips">
                     <span className="meta-chip">{selectedProject.location || "Location not set"}</span>
@@ -1589,6 +1659,37 @@ export default function Home() {
 
               {activeTab === "overview" && (
               <div className="tab-panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+              <section className="card project-model-card">
+                <div className="project-model-copy">
+                  <p className="eyebrow">Live project model</p>
+                  <h2>{selectedProject.name}</h2>
+                  <p className="muted">Choose the site type. Open items and follow-ups show as numbered markers on the model.</p>
+                  <div className="model-kind-tabs" role="group" aria-label="Model type">
+                    {(Object.keys(MODEL_META) as ModelKind[]).map((kind) => (
+                      <button
+                        key={kind}
+                        type="button"
+                        className={projectModelKind === kind ? "is-active" : ""}
+                        aria-pressed={projectModelKind === kind}
+                        onClick={() => setProjectModelKind(kind)}
+                      >
+                        {MODEL_META[kind].label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="project-model-stats">
+                    <div><strong>{openItems.length}</strong><span>Open items</span></div>
+                    <div><strong>{projectActivities.filter((item) => item.status === "open").length}</strong><span>Open actions</span></div>
+                    <div><strong>{projectEvidence.length}</strong><span>Evidence files</span></div>
+                  </div>
+                </div>
+                <InfrastructureModel
+                  key={projectModelKind}
+                  kind={projectModelKind}
+                  markers={modelMarkers}
+                  label={`Live project model for ${selectedProject.name}`}
+                />
+              </section>
               <div className="columns">
                 <section className="card">
                   <h2>Open items</h2>
@@ -1665,6 +1766,7 @@ export default function Home() {
                         <option value="rfi">RFI draft</option>
                         <option value="variation">Variation draft</option>
                         <option value="checklist">Civil checklist</option>
+                        <option value="method-statement">Method statement</option>
                       </select>
                     </label>
                     <label>
@@ -2506,7 +2608,6 @@ export default function Home() {
               {error && <div className="notice error" role="alert">{error}</div>}
               <section className="welcome-hero">
                 <div className="welcome-copy">
-                  <p className="eyebrow"><span className="eyebrow-line" aria-hidden="true" />Site supervision workspace</p>
                   <h1>Site evidence in.<br /><span className="highlight">Paperwork you can sign out.</span></h1>
                   <p className="welcome-lead">Conya turns site photos, rough notes, and PDF instructions into daily reports, inspection checklists, RFIs, and variations. You review every line before it becomes a project record.</p>
                   <div className="welcome-actions">
@@ -2519,57 +2620,124 @@ export default function Home() {
                     <li><span>03</span><div><strong>Document</strong><p>A PDF becomes an RFI or variation draft.</p></div></li>
                   </ol>
                 </div>
-                <div className="welcome-art" aria-hidden="true">
-                  <div className="doc-card doc-back" />
-                  <div className="doc-card doc-main">
-                    <div className="doc-strip" />
-                    <span className="doc-kicker">DAILY SITE REPORT</span>
-                    <strong>Kampala Drainage Package</strong>
-                    <div className="doc-line" style={{ width: "72%" }} />
-                    <div className="doc-line" style={{ width: "94%" }} />
-                    <div className="doc-line" style={{ width: "84%" }} />
-                    <div className="doc-row"><span className="doc-chip">4 activities</span><span className="doc-chip doc-chip-warn">1 defect flagged</span></div>
-                    <div className="doc-row"><span className="doc-chip doc-chip-ok">Ready for review</span></div>
+                <div className="welcome-art">
+                  <div className="hero-model">
+                    <div className="hero-model-head">
+                      <div>
+                        <span className="hero-model-kicker">Live site model</span>
+                        <strong>{MODEL_META[modelKind].label}</strong>
+                      </div>
+                      <span className="hero-model-tag">Runs in your browser</span>
+                    </div>
+                    <InfrastructureModel
+                      key={modelKind}
+                      kind={modelKind}
+                      markers={MODEL_META[modelKind].markers}
+                      badge={false}
+                      legend={false}
+                    />
+                    <div className="hero-model-foot">
+                      <span className="doc-chip doc-chip-ok">Ready for review</span>
+                      <span className="doc-chip">Checked against notes</span>
+                      <span className="doc-chip">Saved to project</span>
+                    </div>
                   </div>
-                  <div className="float-card float-a"><span aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7" /></svg></span> Checked against notes</div>
-                  <div className="float-card float-b"><span aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v5h5" /></svg></span> Saved to project</div>
                 </div>
               </section>
-              <section className="sector-strip" aria-label="Built for civil site work">
-                <div className="sector-head">
-                  <div>
-                    <p className="eyebrow">Built for the work you supervise</p>
-                    <h2>Roads, buildings, water, and site safety.</h2>
+              <section className="site-model-section" aria-label="Infrastructure models">
+                <div className="model-copy">
+                  <p className="eyebrow">Built for the work you supervise</p>
+                  <h2>One model. Four kinds of site record.</h2>
+                  <p className="model-lead">Choose a site type. The model, the checkpoints, and the record examples change with your choice.</p>
+                  <div className="sector-grid" role="group" aria-label="Choose an infrastructure model">
+                    {(Object.keys(MODEL_META) as ModelKind[]).map((kind) => (
+                      <button
+                        key={kind}
+                        type="button"
+                        className={`sector-card${modelKind === kind ? " is-active" : ""}`}
+                        aria-pressed={modelKind === kind}
+                        onClick={() => {
+                          setModelKind(kind);
+                          setNotice(`${MODEL_META[kind].label} selected. ${MODEL_META[kind].toolLabel} is ready below.`);
+                          window.setTimeout(() => document.querySelector(".model-detail")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 0);
+                        }}
+                      >
+                        <span className="sector-icon" aria-hidden="true"><ModelIcon kind={kind} /></span>
+                        <strong>{MODEL_META[kind].label}</strong>
+                        <span className="sector-short">{MODEL_META[kind].short}</span>
+                      </button>
+                    ))}
                   </div>
-                  <p>Use one workflow for the records a site team actually signs: daily logs, inspections, RFIs, and variations.</p>
+                  <div className="model-detail" aria-live="polite">
+                    <p>{MODEL_META[modelKind].summary}</p>
+                    <div className="model-tags">
+                      {MODEL_META[modelKind].records.map((record) => <span key={record}>{record}</span>)}
+                    </div>
+                    <Link className="button" href={`/${MODEL_META[modelKind].tool}`}>
+                      {MODEL_META[modelKind].toolLabel} <span aria-hidden="true">→</span>
+                    </Link>
+                  </div>
                 </div>
-                <div className="sector-grid">
-                  <article className="sector-card">
-                    <span className="sector-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20 9 4h6l5 16" /><path d="M7.5 13h9" /><path d="M6 17h12" /></svg></span>
-                    <strong>Roads &amp; drainage</strong>
-                    <p>Earthworks, culverts, retaining walls, and trench records.</p>
-                  </article>
-                  <article className="sector-card">
-                    <span className="sector-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20V8l8-4 8 4v12" /><path d="M9 20v-6h6v6" /><path d="M8 10h.01M16 10h.01" /></svg></span>
-                    <strong>Buildings</strong>
-                    <p>Footings, frames, pours, finishes, and handover checks.</p>
-                  </article>
-                  <article className="sector-card">
-                    <span className="sector-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z" /><path d="M9 14a3 3 0 0 0 3 3" /></svg></span>
-                    <strong>Water &amp; sanitation</strong>
-                    <p>Pipes, chambers, testing, and reinstatement evidence.</p>
-                  </article>
-                  <article className="sector-card">
-                    <span className="sector-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 3 8v5c0 5 4 7 9 8 5-1 9-3 9-8V8z" /><path d="m8.5 12 2.5 2.5 4.5-5" /></svg></span>
-                    <strong>Site safety</strong>
-                    <p>Walkthrough checks, open actions, and review-ready records.</p>
-                  </article>
+                <div className="model-stage-wrap">
+                  <div className="model-stage-head">
+                    <div>
+                      <span className="model-live"><i aria-hidden="true" />Live preview</span>
+                      <strong>{MODEL_META[modelKind].label}</strong>
+                    </div>
+                    <span className="model-stage-note">Isometric view · updates as you choose</span>
+                  </div>
+                  <InfrastructureModel
+                    key={modelKind}
+                    kind={modelKind}
+                    markers={MODEL_META[modelKind].markers}
+                    label={`Rendered infrastructure model for ${MODEL_META[modelKind].label}`}
+                  />
+                </div>
+              </section>
+              <section className="card sketch-section" aria-label="Sketch to model">
+                <div className="welcome-create-copy">
+                  <h2>Sketch to model</h2>
+                  <p className="muted">Upload a hand sketch or site photo. Choose the structure type. Conya renders a review-ready model in this browser. Nothing is sent.</p>
+                  <label className="sketch-upload">
+                    <span>Upload sketch or photo</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = "";
+                        if (!file) return;
+                        if (sketchUrl) URL.revokeObjectURL(sketchUrl);
+                        setSketchUrl(URL.createObjectURL(file));
+                      }}
+                    />
+                  </label>
+                  {sketchUrl && (
+                    <div className="sketch-preview">
+                      <img src={sketchUrl} alt="Uploaded sketch or site photo" />
+                    </div>
+                  )}
+                </div>
+                <div className="model-stage-wrap">
+                  <div className="model-stage-head">
+                    <div>
+                      <span className="model-live"><i aria-hidden="true" />Live preview</span>
+                      <strong>{MODEL_META[modelKind].label}</strong>
+                    </div>
+                    <span className="model-stage-note">Updates as you choose the type</span>
+                  </div>
+                  <InfrastructureModel
+                    key={modelKind}
+                    kind={modelKind}
+                    markers={MODEL_META[modelKind].markers}
+                    label={`Rendered infrastructure model for ${MODEL_META[modelKind].label}`}
+                  />
                 </div>
               </section>
               <section className="card welcome-create" id="create-project">
                 <div className="welcome-create-copy">
                   <h2>Start your project</h2>
-                  <p className="muted">Create a workspace for a real site. Everything stays in this browser until you export a backup.</p>
+                  <p className="muted">Create a project for a real site. Everything stays in this browser until you export a backup.</p>
                   <ul className="welcome-notes">
                     <li>Free · no account or API key needed</li>
                     <li>Local by default · AI mode is opt-in</li>
@@ -2586,17 +2754,14 @@ export default function Home() {
                             key={project.id}
                             type="button"
                             disabled={!hydrated || evidenceBusy}
-                            className="project-button"
-                            onClick={() => {
-                              setSelectedProjectId(project.id);
-                              setActiveTab("overview");
-                              setEvidenceLinkTarget("");
-                              resetCostForm();
-                              resetMaterialRequestForm();
-                            }}
+                            className="project-button project-open-button"
+                            onClick={() => openProject(project)}
                           >
-                            {project.name}
-                            <small>{project.location || "Location not set"} · {project.status}</small>
+                            <span className="project-open-name">{project.name}</span>
+                            <small>
+                              {project.location || "Location not set"} · {project.status} · {store.records.filter((record) => record.projectId === project.id).length} records
+                            </small>
+                            <span className="project-open-cta">Open project <span aria-hidden="true">→</span></span>
                           </button>
                         ))}
                       </div>
@@ -2605,13 +2770,9 @@ export default function Home() {
                   {renderCreateProjectForm()}
                 </div>
               </section>
-              <p className="footnote">Conya prepares work records only. It does not provide or arrange construction services. Have a qualified project professional review records before relying on them.</p>
             </div>
           )}
 
-          <p className="footnote">
-            Project data stays in this browser profile. JSON backups include evidence file contents; keep the backup secure and off Git. Browser storage can still be cleared or limited by the browser.
-          </p>
         </section>
       </div>
       )}
