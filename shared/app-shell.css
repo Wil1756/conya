@@ -300,6 +300,8 @@
 
 .cb-segment button:hover { color: var(--conya-ink); }
 
+.cb-segment.two { grid-template-columns: repeat(2, 1fr); }
+
 .cb-segment button.is-active {
   background: var(--conya-panel);
   color: var(--conya-ink);
@@ -786,4 +788,60 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Footer: three-column layout and the review notice. */
+.cb-footer-inner {
+  grid-template-columns: minmax(0, 1.7fr) repeat(2, minmax(0, 1fr));
+}
+
+.cb-footer-review {
+  border-top: 1px solid var(--conya-line);
+  background: var(--conya-soft);
+}
+
+.cb-footer-review-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 32px;
+  width: min(1280px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 18px 0;
+  color: var(--conya-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.cb-footer-review-inner > div { max-width: 74ch; }
+.cb-footer-review-inner strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--conya-ink);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.cb-footer-review-inner p { margin: 0; }
+
+.cb-footer-why { max-width: 44ch; }
+.cb-footer-why summary {
+  color: var(--conya-ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cb-footer-why p { margin-top: 6px; color: var(--conya-muted); }
+
+.app-shell .cb-footer-review-inner { width: 100%; }
+
+@media (max-width: 900px) {
+  .cb-footer-inner { grid-template-columns: 1fr 1fr; }
+  .cb-footer-inner .cb-footer-brand { grid-column: 1 / -1; }
+}
+
+@media (max-width: 600px) {
+  .cb-footer-inner { grid-template-columns: 1fr; }
+  .cb-footer-review-inner { width: calc(100% - 28px); }
+  .app-shell .cb-footer-review-inner { width: 100%; }
 }

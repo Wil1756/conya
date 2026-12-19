@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 const THEME_KEY = "conya-theme-preference";
 
-type ThemeChoice = "system" | "light" | "dark";
+type ThemeChoice = "light" | "dark";
 
 type HeaderMenuProps = {
   backup?: {
@@ -20,13 +20,16 @@ type BeforeInstallPromptEvent = Event & {
 };
 
 const themeChoices: Array<{ value: ThemeChoice; label: string }> = [
-  { value: "system", label: "Auto" },
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
 ];
 
 function isThemeChoice(value: string | null): value is ThemeChoice {
   return value === "light" || value === "dark";
+}
+
+function deviceTheme(): ThemeChoice {
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
 function SettingsIcon() {
@@ -48,7 +51,7 @@ export default function HeaderMenu({ backup }: HeaderMenuProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
-  const [preference, setPreference] = useState<ThemeChoice>("system");
+  const [preference, setPreference] = useState<ThemeChoice>("light");
   const [storageNotice, setStorageNotice] = useState("");
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
@@ -56,29 +59,22 @@ export default function HeaderMenu({ backup }: HeaderMenuProps) {
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem(THEME_KEY);
-      setPreference(isThemeChoice(stored) ? stored : "system");
+      setPreference(isThemeChoice(stored) ? stored : deviceTheme());
     } catch {
-      setStorageNotice("Theme choice cannot be saved in this browser.");
+      setPreference(deviceTheme());
     }
     setReady(true);
   }, []);
 
   useEffect(() => {
     if (!ready) return;
-    const systemPreference = window.matchMedia("(prefers-color-scheme: dark)");
-    function applyTheme() {
-      const theme = preference === "system" ? (systemPreference.matches ? "dark" : "light") : preference;
-      document.documentElement.dataset.theme = theme;
-    }
-    applyTheme();
-    systemPreference.addEventListener("change", applyTheme);
-    return () => systemPreference.removeEventListener("change", applyTheme);
+    document.documentElement.dataset.theme = preference;
   }, [preference, ready]);
 
   useEffect(() => {
     function onStorageChange(event: StorageEvent) {
       if (event.key !== THEME_KEY && event.key !== null) return;
-      setPreference(isThemeChoice(event.newValue) ? event.newValue : "system");
+      setPreference(isThemeChoice(event.newValue) ? event.newValue : deviceTheme());
     }
     window.addEventListener("storage", onStorageChange);
     return () => window.removeEventListener("storage", onStorageChange);
@@ -124,8 +120,7 @@ export default function HeaderMenu({ backup }: HeaderMenuProps) {
   function chooseTheme(next: ThemeChoice) {
     setPreference(next);
     try {
-      if (next === "system") window.localStorage.removeItem(THEME_KEY);
-      else window.localStorage.setItem(THEME_KEY, next);
+      window.localStorage.setItem(THEME_KEY, next);
       setStorageNotice("");
     } catch {
       setStorageNotice("Theme changed for this visit, but the choice could not be saved.");
@@ -160,15 +155,14 @@ export default function HeaderMenu({ backup }: HeaderMenuProps) {
         <span>Settings</span>
       </button>
       {open && (
-        <div className="cb-menu-panel" id={panelId} role="dialog" aria-label="Workspace settings">
+        <div className="cb-menu-panel" id={panelId} role="dialog" aria-label="Settings">
           <div className="cb-menu-head">
-            <strong>Workspace settings</strong>
-            <span>Saved in this browser</span>
+            <strong>Settings</strong>
           </div>
 
           <section className="cb-menu-section">
             <span className="cb-menu-label">Appearance</span>
-            <div className="cb-segment" role="group" aria-label="Theme">
+            <div className="cb-segment two" role="group" aria-label="Theme">
               {themeChoices.map((choice) => (
                 <button
                   key={choice.value}
@@ -181,33 +175,23 @@ export default function HeaderMenu({ backup }: HeaderMenuProps) {
                 </button>
               ))}
             </div>
-            <p className="cb-menu-hint">Auto follows your device setting. Your choice is saved for Conya in this browser.</p>
             {storageNotice && <p className="cb-menu-notice" role="status">{storageNotice}</p>}
-          </section>
-
-          <section className="cb-menu-section">
-            <span className="cb-menu-label">Color guide</span>
-            <ul className="cb-legend">
-              <li><span className="cb-swatch cb-swatch-accent" aria-hidden="true" /><strong>Yellow</strong><em>Main action and focus</em></li>
-              <li><span className="cb-swatch cb-swatch-danger" aria-hidden="true" /><strong>Red</strong><em>Critical, error and remove</em></li>
-              <li><span className="cb-swatch cb-swatch-ink" aria-hidden="true" /><strong>Black</strong><em>Complete and verified</em></li>
-              <li><span className="cb-swatch cb-swatch-paper" aria-hidden="true" /><strong>White and grey</strong><em>Paper, panels and lines</em></li>
-            </ul>
           </section>
 
           {installPrompt && !installed && (
             <section className="cb-menu-section">
-              <span className="cb-menu-label">App</span>
-              <div className="cb-menu-actions single">
-                <button type="button" className="cb-menu-action" onClick={installApp}>Install Conya</button>
-              </div>
+              <span className="cb-menu-label">Install Conya</span>
               <p className="cb-menu-hint">Opens faster from your home screen and keeps pages you visited ready offline.</p>
+              <div className="cb-menu-actions single">
+                <button type="button" className="cb-menu-action" onClick={installApp}>Install app</button>
+              </div>
             </section>
           )}
 
           {backup && (
             <section className="cb-menu-section">
               <span className="cb-menu-label">Project data</span>
+              <p className="cb-menu-hint">Download saves every project and evidence file in this browser as one JSON file. Restore replaces them from a backup file. Browser storage can be cleared, so keep a backup.</p>
               <div className="cb-menu-actions">
                 <button
                   type="button"
@@ -232,7 +216,6 @@ export default function HeaderMenu({ backup }: HeaderMenuProps) {
                   Restore backup
                 </button>
               </div>
-              <p className="cb-menu-hint">Download saves every project and evidence file in this browser as one JSON file. Restore replaces them from a backup file.</p>
             </section>
           )}
         </div>

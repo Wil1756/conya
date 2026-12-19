@@ -265,7 +265,7 @@ export default function Home() {
     setDocument(sample);
     setSelectedPages(getRelevantPages(sample, kind));
     setSubject("Cover at wall-to-base junction");
-    setIssue("The west footing for grid C was poured on 12 December. Reinforcement at grid C3 near the wall-to-base junction has reduced cover. Site supervision requests confirmation before closing the joint.");
+    setIssue("The west footing for grid C was poured on 12 December. Reinforcement at grid C3 near the wall-to-base junction has reduced cover. Site team requests confirmation before closing the joint.");
     setQuestions("Please confirm the specified concrete cover at the wall-to-base junction where the retaining wall meets the base slab, and state whether drawing S-204 takes precedence over specification clause 5.3.2.");
     setResponsePoints("");
     setDraft(null);

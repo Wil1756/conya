@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Conya | Project Hub",
-  description: "Local-first site supervision workspace for civil and construction teams in Uganda and East Africa.",
+  description: "Turn site evidence into reviewable daily reports, checklists, RFIs, and variations. Free and local-first for civil and construction teams.",
   ...pwaMetadata,
 };
 
